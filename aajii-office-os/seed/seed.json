@@ -1,0 +1,238 @@
+{
+ "staff": {
+  "sdsharma": {
+   "name": "S D Sharma",
+   "role": "founder",
+   "dept": "Management",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "pintu": {
+   "name": "Pintu Mukharjee",
+   "role": "head",
+   "dept": "Operations",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "nilkamal": {
+   "name": "Nilkamal Sharma",
+   "role": "marketing",
+   "dept": "Marketing & Sales",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "indrajit": {
+   "name": "Indrajit Thakur",
+   "role": "marketing",
+   "dept": "Marketing",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "jubishree": {
+   "name": "Jubishree Das",
+   "role": "sales",
+   "dept": "Sales",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "ricky": {
+   "name": "Ricky Sonar",
+   "role": "sales",
+   "dept": "Sales",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "rahul": {
+   "name": "Rahul Gupta",
+   "role": "accounts",
+   "dept": "Accounts",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "sohan": {
+   "name": "Sohan Kumar",
+   "role": "accounts",
+   "dept": "Accounts",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "urabi": {
+   "name": "Urabi Roy",
+   "role": "design",
+   "dept": "Design",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "ankur": {
+   "name": "Ankur Kachary",
+   "role": "design",
+   "dept": "Design",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  },
+  "hasinur": {
+   "name": "Hasinur Ahmed",
+   "role": "site",
+   "dept": "Site execution",
+   "brands": [
+    "AAJII",
+    "GHARBANOW"
+   ],
+   "active": true,
+   "inTime": "10:00",
+   "outTime": "20:00",
+   "lang": "English",
+   "phone": "",
+   "pin": "",
+   "createdAt": 1797000000000
+  }
+ },
+ "guides": {
+  "g01": {
+   "brand": "AAJII",
+   "cat": "First call",
+   "order": 1,
+   "text": "1. Greet: \"Namaskar, am I speaking with ___? This is ___ from AAJII Luxury Interior, Guwahati. You enquired about interiors a few minutes ago — is this a good time for 2 minutes?\"\n\n2. Understand the home:\n- Is it a flat or independent house? Where is it located?\n- New home or renovation? When is possession / when do you want to move in?\n- Which areas: modular kitchen, wardrobes, TV unit, puja ghar, false ceiling, full home?\n\n3. Budget (ask politely): \"To suggest the right materials, may I know the budget you have in mind?\"\n\n4. Book the next step: \"The best next step is a free consultation with our designer — at our Hatigaon office or on Google Meet. Which day suits you, tomorrow or day after?\"\n\n5. Close: \"I'll send our details on WhatsApp now. Thank you!\"\n\nAfter the call: log the outcome in the lead, set the meeting, send the WhatsApp intro.",
+   "title": "First call to a new lead (within 5 minutes)"
+  },
+  "g02": {
+   "brand": "AAJII",
+   "cat": "WhatsApp messages",
+   "order": 1,
+   "text": "Namaskar ___ ji,\n\nThank you for speaking with us. This is ___ from AAJII Luxury Interior — premium turnkey interiors, design to handover, under one roof.\n\nYour consultation: ___ (day) at ___ (time), ___ (office / Google Meet).\nOffice: #19 Seuji Path, Hatigaon, Guwahati\nCall: 6000893177 / 9287098394\nWebsite: aajii.in\n\nIf you have a floor plan or photos of the space, please share them here before the meeting.\n\nDone Once. Done Right.",
+   "title": "WhatsApp intro after the first call"
+  },
+  "g03": {
+   "brand": "Both",
+   "cat": "Follow-up",
+   "order": 1,
+   "text": "Day 1 (call not picked): WhatsApp — \"Namaskar ___ ji, I tried calling you regarding your interior enquiry. When is a good time to talk for 2 minutes?\"\n\nDay 3: Call again at a different time (morning if earlier was evening).\n\nDay 7: Share one useful thing — \"Sharing a recent kitchen we completed in Guwahati, thought you'd like to see the finish.\" (attach 2 photos)\n\nDay 14: Last soft message — \"Shall I keep your enquiry open, or have you postponed the plan for now? Either is fine, just let me know.\"\n\nRule: never send more than one message a day. Log every attempt in the lead.",
+   "title": "Follow-up when the client is not responding"
+  },
+  "g04": {
+   "brand": "AAJII",
+   "cat": "Price objection",
+   "order": 1,
+   "text": "1. Agree first: \"I understand, it's a big investment and you should compare.\"\n\n2. Ask: \"May I know what the other quote includes? Material, brand of hardware, plywood grade, warranty?\"\n\n3. Explain the difference, not the price:\n- BWP / BWR plywood vs commercial ply — kitchens and bathrooms need water-proof grade.\n- Branded hinges and channels vs local — the difference shows after 2 years.\n- One team from design to handover — no running between carpenter, electrician and painter.\n\n4. Offer options, never a straight discount: \"If budget is the concern, we can keep the same quality and adjust the scope or finish — for example laminate instead of acrylic on some shutters.\"\n\n5. Discount above the limit needs approval in the OS. Never promise it on the call.",
+   "title": "\"Your price is higher than others\""
+  },
+  "g05": {
+   "brand": "Both",
+   "cat": "Other objections",
+   "order": 1,
+   "text": "\"Of course, it's a family decision.\"\n\nThen ask: \"Is there anything specific you need to discuss — budget, design or timing? I can send the details so everyone at home can see them.\"\n\nAgree a date: \"Shall I call you on ___ after you've discussed?\" — and set the follow-up in the lead before ending the call.",
+   "title": "\"We will do it later\" / \"Need to discuss at home\""
+  },
+  "g06": {
+   "brand": "Both",
+   "cat": "Site visit / meeting",
+   "order": 1,
+   "text": "Checklist before leaving:\n- Confirm the visit with the client 2 hours before.\n- Carry: measuring tape, laser meter, site measurement sheet, AAJII catalogue / sample board.\n- Check the lead notes: rooms in scope, budget, possession date.\n\nAt site:\n- Measure every wall, window, door, beam and column. Mark plug and plumbing points.\n- Take photos of each wall (for the designer).\n- Ask about lifestyle: cooking habits, storage needs, family members, puja preferences.\n\nAfter: upload photos to Files, update the lead stage to \"Site visit / measure\", set the 2D planning date.",
+   "title": "Before a site visit or measurement"
+  },
+  "g07": {
+   "brand": "Both",
+   "cat": "Handover & review",
+   "order": 1,
+   "text": "\"Thank you for trusting us with your home. If you're happy with the work, a short Google review helps us a lot — I'll send you the link on WhatsApp.\"\n\n\"And if any friend or relative is planning interiors, please share our number. We take good care of referrals.\"\n\nThen: send the review link, take handover photos (with permission), mark the project stage Handover.",
+   "title": "At handover — ask for a review and referral"
+  },
+  "g08": {
+   "brand": "Both",
+   "cat": "Internal rules",
+   "order": 1,
+   "text": "- If it's not in the OS, it didn't happen.\n- Call every new lead within 5 minutes.\n- Every material movement gets a challan number from the OS (MDC / HDC / FDC).\n- Discounts, expenses and purchases above the limit go through Approvals.\n- Site updates every evening, with photos.\n- Never share your PIN.",
+   "title": "How we work"
+  }
+ }
+}
