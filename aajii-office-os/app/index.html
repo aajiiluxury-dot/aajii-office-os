@@ -1559,7 +1559,8 @@ function lastUpdateOf(l){
 }
 function pipelineLeads(){
   let leads=S.leads.filter(inBrand);
-  if(!isHead()) leads=leads.filter(l=>l.ownerId===ME.id || !l.ownerId);
+  const shared = settings().salesSeeAll!==false && ["sales","marketing"].includes(ME.role);
+  if(!isHead() && !shared) leads=leads.filter(l=>l.ownerId===ME.id || !l.ownerId);
   return leads;
 }
 VIEWS.leads = () => {
@@ -1589,9 +1590,11 @@ VIEWS.leads = () => {
     <button class="kpi lp-k" data-act="lpTag" data-id="Hot"><span class="label">Hot / Warm / Cold</span><span class="v"><span style="color:var(--bad)">${t.Hot}</span> <span class="muted">/</span> <span style="color:var(--warn)">${t.Warm}</span> <span class="muted">/</span> <span style="color:#2F6FA8">${t.Cold}</span></span><span class="muted" style="font-size:.78rem">Click to show Hot leads</span></button>
     <button class="kpi lp-k ${due?"alert":""}" data-act="lpStage" data-id="__follow"><span class="label">Follow-ups due</span><span class="v">${due}</span><span class="muted" style="font-size:.78rem">Due today or overdue</span></button></div>`;
   const filters=`<div class="panel lp-bar"><input id="lp-q" type="search" placeholder="Search name, phone, city…" value="${esc(LP.q)}" aria-label="Search leads" style="flex:1;min-width:200px">
-    ${sel("lp-plat",LP.plat,platOpts,"Platform")}${sel("lp-stage",LP.stage,stageOpts,"Stage")}${sel("lp-tag",LP.tag,tagOpts,"Tag")}${isHead()?sel("lp-owner",LP.owner,ownerOpts,"Owner"):""}
-    <span class="muted" style="font-size:.8rem;white-space:nowrap">Showing ${shown.length} of ${all.length}${isHead()?"":" · your leads"}</span></div>`;
+    ${sel("lp-plat",LP.plat,platOpts,"Platform")}${sel("lp-stage",LP.stage,stageOpts,"Stage")}${sel("lp-tag",LP.tag,tagOpts,"Tag")}${(isHead()||settings().salesSeeAll!==false)?sel("lp-owner",LP.owner,ownerOpts,"Owner"):""}
+    <span class="muted" style="font-size:.8rem;white-space:nowrap">Showing ${shown.length} of ${all.length}${isHead()||settings().salesSeeAll!==false?"":" · your leads"}</span>
+    ${isHead()&&shown.length?`<span style="display:flex;gap:6px;align-items:center"><select id="lp-assign" aria-label="Assign shown leads to" style="width:auto"><option value="">Assign these ${shown.length} to…</option>${activeStaff().filter(s=>["sales","marketing","head","founder"].includes(s.role)).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select><button class="btn sm" data-act="lpAssign">Assign</button></span>`:""}</div>`;
   const head=`<div class="panel-h" style="margin:0"><div class="brandswitch" role="group" aria-label="View"><button type="button" data-act="lpView" data-id="table" aria-pressed="${LP.view==="table"}">Table</button><button type="button" data-act="lpView" data-id="board" aria-pressed="${LP.view==="board"}">All stages</button></div><button class="btn primary" data-act="newLead">+ Add lead</button></div>`;
+  LP.shownIds = shown.map(l=>l.id);
   const body = LP.view==="board" ? boardHTML(shown) : tableHTML(shown);
   const mk=monthKey(), ml=all.filter(l=>monthKey(l.createdAt)===mk);
   const bySrc=[...new Set(ml.map(platformOf))].map(s=>[s,ml.filter(l=>platformOf(l)===s).length,ml.filter(l=>platformOf(l)===s&&l.stage==="Won").length]);
@@ -1649,6 +1652,12 @@ async function setLeadStage(l, v){
 }
 Object.assign(ACTS,{
   lpView: v=>{ LP.view=v; render(); },
+  lpAssign: async ()=>{ const to=$("#lp-assign").value; if(!to){ toast("Choose a person first"); return; }
+    const ids=(LP.shownIds||[]).filter(id=>{ const l=S.leads.find(x=>x.id===id); return l && l.ownerId!==to; });
+    if(!ids.length){ toast("They already have these leads"); return; }
+    if(!confirm(`Give ${ids.length} lead(s) to ${nameOf(to)}?`)) return;
+    toast(`Assigning ${ids.length} leads…`); for(const id of ids) await Data.upd("leads",id,{ownerId:to});
+    log(`${ids.length} leads assigned to ${nameOf(to)}`,"",UI.brand==="BOTH"?"":UI.brand); toast(`Done: ${ids.length} leads now with ${nameOf(to)}`); },
   lpReset: ()=>{ Object.assign(LP,{q:"",plat:"",stage:"",tag:"",owner:""}); render(); },
   lpStage: v=>{ LP.stage = LP.stage===v ? "" : v; render(); },
   lpTag: v=>{ LP.tag = LP.tag===v ? "" : v; render(); },
@@ -1680,6 +1689,10 @@ VIEWS.team = () => {
   if(!isFounder() || !window.aajiiApi) return base;
   setTimeout(loadLeadSetup,0);
   return base + `<div class="panel" id="leadsync"><div class="panel-h"><h2>Leads from Meta / Google ads</h2><div class="brandswitch" role="group" aria-label="Sheet brand">${BRANDS.map(b=>`<button type="button" data-act="lsBrand" data-id="${b}" aria-pressed="${LS_BRAND===b}">${b} sheet</button>`).join("")}</div></div>
+    <div class="form" style="margin-bottom:14px">
+      <div class="field"><label for="ls-own">New ad leads go to</label><select id="ls-own"><option value="">Share turn by turn between Sales staff</option>${activeStaff().filter(s=>["sales","marketing","head","founder"].includes(s.role)).map(s=>`<option value="${s.id}" ${settings().leadOwner===s.id?"selected":""}>All to ${esc(s.name)}</option>`).join("")}</select></div>
+      <div class="field"><label for="ls-see">Who sees which leads</label><select id="ls-see"><option value="all" ${settings().salesSeeAll!==false?"selected":""}>Sales &amp; marketing see all leads</option><option value="own" ${settings().salesSeeAll===false?"selected":""}>Each person sees only their own leads</option></select></div>
+    </div>
     <ol style="margin:0 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:4px">
       <li>Open the <b>${LS_BRAND}</b> lead Google Sheet → <b>Extensions → Apps Script</b>.</li>
       <li>Delete what is there, click <b>Copy script</b> below, paste it, click <b>Save</b>.</li>
@@ -1696,6 +1709,10 @@ async function loadLeadSetup(){
   catch(e){ box.value="Could not load the script: "+(e.message||e); }
 }
 function copyText(t){ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>{ const b=$("#ls-script"); if(b){ b.focus(); b.select(); } toast("Press Ctrl+C to copy"); }); }
+document.addEventListener("change", async e=>{
+  if(e.target.id==="ls-own"){ await saveSettings({leadOwner:e.target.value}); log(e.target.value?`New ad leads now go to ${nameOf(e.target.value)}`:"New ad leads shared between Sales staff"); toast("Saved"); }
+  if(e.target.id==="ls-see"){ await saveSettings({salesSeeAll:e.target.value==="all"}); log(e.target.value==="all"?"Sales team sees all leads":"Each person sees only their own leads"); toast("Saved"); }
+});
 Object.assign(ACTS,{
   lsBrand: b=>{ LS_BRAND=b; render(); },
   lsCopy: ()=>{ const c=LS_CACHE[LS_BRAND]; if(c) copyText(c.script); },

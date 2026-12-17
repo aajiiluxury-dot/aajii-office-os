@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.4.1
+ * Version: 1.4.2
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.4.1' );
+define( 'AAJII_OS_VER', '1.4.2' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -469,6 +469,11 @@ function aajii_os_ingest_lead( $p, $defaults = array() ) {
 			if ( ( $st['active'] ?? true ) === false ) { continue; }
 			if ( ( strlen( $w10 ) === 10 && aajii_os_phone10( $st['phone'] ?? '' ) === $w10 ) || false !== stripos( $st['name'] ?? '', $want ) ) { $owner = $st; break; }
 		}
+	}
+	if ( ! $owner ) {
+		$set = aajii_os_get( 'settings', 'main' );
+		$fix = (string) ( $set['leadOwner'] ?? '' );
+		if ( $fix ) { $st = aajii_os_get( 'staff', $fix ); if ( $st && ( $st['active'] ?? true ) !== false ) { $st['id'] = $fix; $owner = $st; } }
 	}
 	if ( ! $owner ) { $owner = aajii_os_pick_owner( $brand ); }
 	$stages_map = array( 'new' => 'New', 'contacted' => 'Contacted', 'meeting booked' => 'Meet booked', 'meet booked' => 'Meet booked', 'meeting done' => 'Meet done', 'meet done' => 'Meet done',

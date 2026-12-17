@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2
+- Settings → Leads from Meta / Google ads: "New ad leads go to" (share or all to one person) and "Who sees which leads" (sales & marketing see all, default).
+- Leads page (founder / heads): "Assign these N to…" moves all leads currently shown to one person.
+
 ## 1.4.1
 - Lead sheet script: new OWNER setting to give all leads of one sheet to one person.
 - "Latest update" shows only calls logged by the team (not ad set names).
