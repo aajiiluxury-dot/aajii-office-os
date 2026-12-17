@@ -147,6 +147,47 @@ textarea{min-height:70px;resize:vertical}
 .pin{display:flex;gap:8px;justify-content:center}
 .pin input{width:52px;height:56px;text-align:center;font-family:var(--f-mono);font-size:1.4rem}
 
+/* Lead pipeline */
+.lp-kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.lp-k{text-align:left;cursor:pointer;font:inherit;color:inherit}
+.lp-k:hover{border-color:var(--emerald)}
+.lp-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px}
+.lp-tablewrap{padding:0;overflow-x:auto}
+.lp-table{min-width:1180px}
+.lp-table th{padding:12px 10px;background:#F6FAF7}
+.lp-table td{padding:12px 10px;vertical-align:top}
+.lp-table tbody tr{cursor:pointer}
+.lp-table tbody tr:hover td{background:#F6FAF7}
+.lp-when{white-space:nowrap;color:var(--muted);font-size:.82rem}
+.lp-name{font-weight:600;color:var(--ink)}
+.lp-proj{font-size:.86rem}.lp-proj b{color:var(--emerald)}
+.lp-upd{max-width:200px;font-size:.82rem;color:var(--muted)}
+.lp-next{font-size:.82rem;color:var(--emerald);max-width:210px}
+.lp-adv{margin-top:6px;border:1px solid var(--line);background:#fff;color:var(--emerald);border-radius:7px;padding:3px 10px;font:inherit;font-size:.78rem;font-weight:600;cursor:pointer}
+.lp-adv:hover{background:var(--champagne);border-color:var(--champagne)}
+.lp-src{display:inline-block;font-size:.75rem;font-weight:600;padding:3px 9px;border-radius:6px;white-space:nowrap}
+.lp-src.fb{background:#E5EEFB;color:#2A5DB0}.lp-src.ig{background:#FBE6EF;color:#B02A63}.lp-src.gg{background:#E7F4EA;color:#1E7A4C}.lp-src.ot{background:var(--sunk);color:var(--muted)}
+.lp-tagsel,.lp-stagesel{width:auto;min-width:96px;padding:5px 8px;font-size:.82rem;border-radius:7px;font-weight:500}
+.lp-stagesel{min-width:150px;background:#EEF3FB;border-color:#D5E1F3;color:#24427A}
+.tag-hot{background:#FBE4E1;border-color:#F2C3BD;color:#A3261E}.tag-warm{background:#FBF0D6;border-color:#F0DCA6;color:#8A5A00}.tag-cold{background:#E5EEFB;border-color:#CADBF3;color:#2A5DB0}
+.lp-board{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px}
+.lp-col{flex:0 0 250px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;max-height:70vh;overflow:auto}
+.lp-colh{display:flex;justify-content:space-between;font-weight:600;color:var(--emerald);padding:2px 4px 6px;border-bottom:2px solid var(--champagne)}
+.lp-card{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--sunk);cursor:pointer;font-size:.85rem;display:flex;flex-direction:column;gap:2px}
+.lp-card:hover{border-color:var(--emerald)}
+@media (max-width:760px){
+  .lp-table{min-width:0}.lp-table thead{display:none}
+  .lp-table,.lp-table tbody,.lp-table tr,.lp-table td{display:block;width:100%}
+  .lp-table tr{border-bottom:1px solid var(--line);padding:10px 12px}
+  .lp-table td{border:0;padding:4px 0;display:grid;grid-template-columns:92px 1fr;column-gap:10px;align-items:start}
+  .lp-table td::before{content:attr(data-l);grid-column:1;grid-row:1 / span 4;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding-top:3px}
+  .lp-table td>*{grid-column:2;min-width:0;justify-self:start}
+  .lp-kpis{grid-template-columns:1fr 1fr;gap:8px}
+  .lp-k .v{font-size:1.5rem}
+  .lp-bar select{flex:1 1 40%}
+  .lp-upd,.lp-next{max-width:none}
+}
+
 /* AAJII Brand Kit styling */
 h1,h2,h3{color:var(--emerald)}
 h1{font-size:2.1rem;font-weight:600;line-height:1.1}
@@ -264,6 +305,7 @@ function slaStartFor(t){
 const numbersTxt = () => (settings().numbers||"6000893177 / 9287098394").split(/[\/,]/).map(x=>x.trim()).filter(Boolean).join(" or ");
 const SLA = () => (settings().slaMin||5)*60e3;
 function leadClock(l){
+  if(l.imported && !l.firstCallAt) return {done:true, took:null, ok:null};
   if(l.firstCallAt) { const took=l.firstCallAt-l.slaStart; return {done:true, took, ok:took<=SLA()}; }
   if(["Won","Lost"].includes(l.stage)) return {done:true, took:null, ok:null};
   const el=now()-l.slaStart; return {done:false, waiting: el<0, el};
@@ -303,7 +345,7 @@ function scorecard(s, mk){
   let m4=null, m4label="Updates";
   if(["sales","marketing"].includes(s.role)){
     m4label="5-min calls";
-    const ls=S.leads.filter(l=>l.ownerId===s.id && monthKey(l.createdAt)===mk && l.slaStart<=now());
+    const ls=S.leads.filter(l=>l.ownerId===s.id && monthKey(l.createdAt)===mk && l.slaStart<=now() && !l.imported);
     const fast=ls.filter(l=>l.firstCallAt && l.firstCallAt-l.slaStart<=SLA());
     m4 = ls.length ? Math.round(fast.length/ls.length*100) : null;
   } else if(s.role==="site"){
@@ -342,7 +384,7 @@ const NAV = [
 const canSee = n => n.roles==="*" || n.roles.includes(ME.role);
 function navCounts(){
   const c={};
-  c.leads = S.leads.filter(l=>inBrand(l)&&!l.firstCallAt&&!["Won","Lost"].includes(l.stage)&&now()-l.slaStart>SLA()).length;
+  c.leads = S.leads.filter(l=>inBrand(l)&&!l.firstCallAt&&!l.imported&&!["Won","Lost"].includes(l.stage)&&now()-l.slaStart>SLA()).length;
   c.approvals = isFounder() ? S.approvals.filter(a=>inBrand(a)&&a.status==="pending").length : 0;
   c.tasks = S.tasks.filter(t=>t.assignee===ME.id&&t.status!=="done"&&taskLate(t)).length;
   c.dispatch = S.dispatches.filter(d=>inBrand(d)&&d.status==="dispatched"&&(isHead()||(ME.role==="factory"&&d.route.endsWith("factory"))||(ME.role==="site"&&d.route.endsWith("site")))).length;
@@ -457,9 +499,9 @@ const VIEWS = {};
 VIEWS.dashboard = () => {
   const leads=S.leads.filter(inBrand), jobs=S.jobs.filter(inBrand), tasks=S.tasks.filter(inBrand), appr=S.approvals.filter(inBrand);
   const mk=monthKey();
-  const uncalled = leads.filter(l=>!l.firstCallAt && !["Won","Lost"].includes(l.stage)).sort((a,b)=>a.slaStart-b.slaStart);
+  const uncalled = leads.filter(l=>!l.firstCallAt && !l.imported && !["Won","Lost"].includes(l.stage)).sort((a,b)=>a.slaStart-b.slaStart);
   const missed = uncalled.filter(l=>now()-l.slaStart>SLA());
-  const monthLeads = leads.filter(l=>monthKey(l.createdAt)===mk && l.slaStart<=now());
+  const monthLeads = leads.filter(l=>monthKey(l.createdAt)===mk && l.slaStart<=now() && !l.imported);
   const fast = monthLeads.filter(l=>l.firstCallAt && l.firstCallAt-l.slaStart<=SLA());
   const rate = monthLeads.length ? Math.round(fast.length/monthLeads.length*100) : null;
   const scope = isHead() ? tasks : tasks.filter(t=>t.assignee===ME.id);
@@ -544,6 +586,10 @@ function leadForm(){
     <div class="field"><label for="f-phone">Phone</label><input id="f-phone" inputmode="tel" required></div>
     <div class="field"><label for="f-area">Area / town</label><input id="f-area" placeholder="Beltola, Guwahati"></div>
     <div class="field"><label for="f-need">Need</label><input id="f-need" placeholder="Modular kitchen, full home…"></div>
+    <div class="field"><label for="f-prop">Project / property</label><input id="f-prop" placeholder="G+1, 3BHK flat, duplex…"></div>
+    <div class="field"><label for="f-bud">Budget</label><input id="f-bud" placeholder="₹30–50L"></div>
+    <div class="field"><label for="f-tl">Wants to start</label><input id="f-tl" placeholder="1–3 months"></div>
+    <div class="field"><label for="f-temp">Tag</label><select id="f-temp">${opts(["","Hot","Warm","Cold"],"")}</select></div>
     <div class="field"><label for="f-own">Assign to</label><select id="f-own">${staffOpts(defOwner, sales)}</select></div>
     <div class="field"><label for="f-at">Lead came at</label><input id="f-at" type="datetime-local"></div>
     <div class="field full"><label for="f-note">Note</label><textarea id="f-note"></textarea></div>
@@ -551,7 +597,7 @@ function leadForm(){
       const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); $("#f-at").value=d.toISOString().slice(0,16);
       $("#cancel").onclick=closeModal;
       $("#lf").onsubmit=async e=>{ e.preventDefault(); const created=new Date($("#f-at").value).getTime()||now();
-        const l={brand:$("#f-brand").value,source:$("#f-src").value,name:$("#f-name").value.trim(),phone:$("#f-phone").value.trim(),area:$("#f-area").value.trim(),need:$("#f-need").value.trim(),ownerId:$("#f-own").value,note:$("#f-note").value.trim(),createdAt:created,slaStart:slaStartFor(created),stage:"New",calls:[],by:ME.id};
+        const l={brand:$("#f-brand").value,source:$("#f-src").value,name:$("#f-name").value.trim(),phone:$("#f-phone").value.trim(),area:$("#f-area").value.trim(),need:$("#f-need").value.trim(),propertyType:$("#f-prop").value.trim(),budget:$("#f-bud").value.trim(),timeline:$("#f-tl").value.trim(),temp:$("#f-temp").value,ownerId:$("#f-own").value,note:$("#f-note").value.trim(),createdAt:created,slaStart:slaStartFor(created),stage:"New",calls:[],by:ME.id};
         const id=await Data.add("leads",l); log(`New lead ${l.name} (${l.source}) assigned to ${nameOf(l.ownerId)}`,"warn",l.brand); closeModal(); toast("Lead saved. Timer running."); ACTS.openLead(id); };
     });
 }
@@ -1213,7 +1259,7 @@ function scoreRange(s, from, to){
   const callsBy = k => calls.filter(c=>c.outcome===k).length;
   let callPct=null, missedLeads=0;
   if(["sales","marketing"].includes(s.role)){
-    const ls=S.leads.filter(l=>l.ownerId===s.id && inRange(l.createdAt,from,to) && l.slaStart<=now());
+    const ls=S.leads.filter(l=>l.ownerId===s.id && inRange(l.createdAt,from,to) && l.slaStart<=now() && !l.imported);
     const fast=ls.filter(l=>l.firstCallAt && l.firstCallAt-l.slaStart<=SLA());
     missedLeads = ls.length-fast.length; callPct = ls.length ? Math.round(fast.length/ls.length*100) : null;
   }
@@ -1487,6 +1533,173 @@ document.addEventListener("submit", async e=>{
     await saveSettings({company:{...(settings().company||{}),[compBrand]:v}}); log(`${compBrand} company details updated`); toast("Saved"); }
 });
 
+/* ===================== LEAD PIPELINE (table + all-stages board) ===================== */
+const NEXT_STEP = {
+  "New":"Call lead to introduce BRAND & book a meeting",
+  "Contacted":"Confirm budget, timeline & house details",
+  "Meet booked":"Conduct meeting & prepare floor plan brief",
+  "Meet done":"Book site visit / measurement",
+  "Site visit / measure":"Start 2D planning",
+  "2D planning":"Share 2D plan & send estimate",
+  "Estimate sent":"Follow up on the estimate",
+  "Negotiation":"Close the deal · collect booking amount",
+  "Won":"Create the project", "Lost":"—"
+};
+const OPEN_STAGES = LEAD_STAGES.filter(s=>!["Won","Lost"].includes(s));
+const platformOf = l => { const p=String(l.platform||"").toLowerCase();
+  if(p.startsWith("fb")||p.includes("facebook")) return "Facebook"; if(p.startsWith("ig")||p.includes("insta")) return "Instagram";
+  if(l.source==="Google ad") return "Google"; if(l.source==="Meta ad") return "Facebook"; return l.source||"Other"; };
+const phoneOk = p => { const d=String(p||"").replace(/\D/g,""); return d.length===10 || (d.length===12 && d.startsWith("91")); };
+const fmtPhone = p => { const d=String(p||"").replace(/\D/g,""); return d.length===10 ? "+91"+d : (p||""); };
+const LP = { q:"", plat:"", stage:"", tag:"", view:"table", owner:"" };
+function lastUpdateOf(l){
+  const c=(l.calls||[]).slice().sort((a,b)=>b.at-a.at)[0];
+  if(c) return `${CALL_OUTCOMES[c.outcome]||c.outcome}${c.note?" · "+c.note:""}`;
+  const n=String(l.note||"").split("\n").map(x=>x.trim()).filter(Boolean).pop(); return n||"";
+}
+function pipelineLeads(){
+  let leads=S.leads.filter(inBrand);
+  if(!isHead()) leads=leads.filter(l=>l.ownerId===ME.id || !l.ownerId);
+  return leads;
+}
+VIEWS.leads = () => {
+  const all=pipelineLeads();
+  const q=LP.q.trim().toLowerCase();
+  const shown=all.filter(l=>
+    (!q || [l.name,l.phone,l.area,l.need,l.budget,l.propertyType].join(" ").toLowerCase().includes(q)) &&
+    (!LP.plat || platformOf(l)===LP.plat) &&
+    (!LP.stage || (LP.stage==="__open" ? !["Won","Lost"].includes(l.stage) : LP.stage==="__follow" ? (l.nextFollowUp&&l.nextFollowUp<=now()&&!["Won","Lost"].includes(l.stage)) : l.stage===LP.stage)) &&
+    (!LP.tag || (LP.tag==="__none" ? !l.temp : l.temp===LP.tag)) &&
+    (!LP.owner || l.ownerId===LP.owner)
+  ).sort((a,b)=>{ const ua=!a.firstCallAt&&!a.imported&&!["Won","Lost"].includes(a.stage)?0:1, ub=!b.firstCallAt&&!b.imported&&!["Won","Lost"].includes(b.stage)?0:1; return ua-ub || b.createdAt-a.createdAt; });
+  const plats={}; all.forEach(l=>{ const p=platformOf(l); plats[p]=(plats[p]||0)+1; });
+  const platTxt=Object.entries(plats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k==="Facebook"?"FB":k==="Instagram"?"IG":k}: ${v}`).join(" · ");
+  const isOpen=l=>!["Won","Lost"].includes(l.stage);
+  const nNew=all.filter(l=>l.stage==="New").length;
+  const t={Hot:0,Warm:0,Cold:0}; all.filter(isOpen).forEach(l=>{ if(t[l.temp]!=null) t[l.temp]++; });
+  const due=all.filter(l=>isOpen(l)&&l.nextFollowUp&&l.nextFollowUp<=now()).length;
+  const sel=(id,val,list,label)=>`<select id="${id}" class="lp-f" aria-label="${label}" style="width:auto">${list.map(([v,tx])=>`<option value="${esc(v)}" ${v===val?"selected":""}>${esc(tx)}</option>`).join("")}</select>`;
+  const stageOpts=[["","All stages"],["__open","All open"],["__follow","Follow-up due"],...LEAD_STAGES.map(s=>[s,s])];
+  const platOpts=[["","All platforms"],...Object.keys(plats).sort().map(p=>[p,p])];
+  const tagOpts=[["","All tags"],["Hot","Hot"],["Warm","Warm"],["Cold","Cold"],["__none","No tag"]];
+  const ownerOpts=[["","Everyone"],...activeStaff().filter(s=>["sales","marketing","head","founder"].includes(s.role)).map(s=>[s.id,s.name])];
+  const kpis=`<div class="kpis lp-kpis">
+    <button class="kpi lp-k" data-act="lpReset"><span class="label">Total leads</span><span class="v">${all.length}</span><span class="muted" style="font-size:.78rem">${esc(platTxt||"—")}</span></button>
+    <button class="kpi lp-k" data-act="lpStage" data-id="New"><span class="label">New</span><span class="v">${nNew}</span><span class="muted" style="font-size:.78rem">Awaiting first contact</span></button>
+    <button class="kpi lp-k" data-act="lpTag" data-id="Hot"><span class="label">Hot / Warm / Cold</span><span class="v"><span style="color:var(--bad)">${t.Hot}</span> <span class="muted">/</span> <span style="color:var(--warn)">${t.Warm}</span> <span class="muted">/</span> <span style="color:#2F6FA8">${t.Cold}</span></span><span class="muted" style="font-size:.78rem">Click to show Hot leads</span></button>
+    <button class="kpi lp-k ${due?"alert":""}" data-act="lpStage" data-id="__follow"><span class="label">Follow-ups due</span><span class="v">${due}</span><span class="muted" style="font-size:.78rem">Due today or overdue</span></button></div>`;
+  const filters=`<div class="panel lp-bar"><input id="lp-q" type="search" placeholder="Search name, phone, city…" value="${esc(LP.q)}" aria-label="Search leads" style="flex:1;min-width:200px">
+    ${sel("lp-plat",LP.plat,platOpts,"Platform")}${sel("lp-stage",LP.stage,stageOpts,"Stage")}${sel("lp-tag",LP.tag,tagOpts,"Tag")}${isHead()?sel("lp-owner",LP.owner,ownerOpts,"Owner"):""}
+    <span class="muted" style="font-size:.8rem;white-space:nowrap">Showing ${shown.length} of ${all.length}</span></div>`;
+  const head=`<div class="panel-h" style="margin:0"><div class="brandswitch" role="group" aria-label="View"><button type="button" data-act="lpView" data-id="table" aria-pressed="${LP.view==="table"}">Table</button><button type="button" data-act="lpView" data-id="board" aria-pressed="${LP.view==="board"}">All stages</button></div><button class="btn primary" data-act="newLead">+ Add lead</button></div>`;
+  const body = LP.view==="board" ? boardHTML(shown) : tableHTML(shown);
+  const mk=monthKey(), ml=all.filter(l=>monthKey(l.createdAt)===mk);
+  const bySrc=[...new Set(ml.map(platformOf))].map(s=>[s,ml.filter(l=>platformOf(l)===s).length,ml.filter(l=>platformOf(l)===s&&l.stage==="Won").length]);
+  const lostBy=LOST_REASONS.map(r=>[r,ml.filter(l=>l.lostReason===r).length]).filter(x=>x[1]);
+  return `${head}${kpis}${filters}${body}
+  ${isHead()?`<div class="grid2">
+    <div class="panel"><div class="panel-h"><h3>This month by source</h3></div>${bySrc.length?`<div class="tablewrap"><table><tr><th>Source</th><th style="text-align:right">Leads</th><th style="text-align:right">Won</th></tr>${bySrc.map(r=>`<tr><td>${esc(r[0])}</td><td class="num">${r[1]}</td><td class="num">${r[2]}</td></tr>`).join("")}</table></div>`:`<div class="empty">Source counts appear once leads come in.</div>`}</div>
+    <div class="panel"><div class="panel-h"><h3>Why leads were lost</h3></div>${lostBy.length?`<div class="tablewrap"><table>${lostBy.map(r=>`<tr><td>${r[0]}</td><td class="num">${r[1]}</td></tr>`).join("")}</table></div>`:`<div class="empty">Every lost lead needs a reason, so patterns show up here.</div>`}</div>
+  </div>`:""}`;
+};
+function tagSelect(l){ return `<select class="lp-tagsel tag-${(l.temp||"none").toLowerCase()}" data-lead="${l.id}" aria-label="Tag for ${esc(l.name)}">${["","Hot","Warm","Cold"].map(v=>`<option value="${v}" ${v===(l.temp||"")?"selected":""}>${v||"Tag"}</option>`).join("")}</select>`; }
+function stageSelect(l){ return `<select class="lp-stagesel" data-lead="${l.id}" aria-label="Stage for ${esc(l.name)}">${LEAD_STAGES.map(v=>`<option ${v===l.stage?"selected":""}>${v}</option>`).join("")}</select>`; }
+function nextStepHTML(l){
+  const txt=(NEXT_STEP[l.stage]||"").replace("BRAND", l.brand==="GHARBANOW"?"GharBanow":"AAJII");
+  const fu = l.nextFollowUp && !["Won","Lost"].includes(l.stage) ? `<div class="s" style="color:${l.nextFollowUp<=now()?"var(--bad)":"var(--muted)"}">Follow-up ${dtShort(l.nextFollowUp)}</div>` : "";
+  const adv = l.stage==="Lost" ? "" : `<button class="lp-adv" data-act="leadAdvance" data-id="${l.id}">${l.stage==="Won"?(l.jobId?"Open project":"Create project"):"Advance"} →</button>`;
+  return `<div class="lp-next">${esc(txt)}</div>${fu}${adv}`;
+}
+function srcBadge(l){ const p=platformOf(l); const cls=p==="Facebook"?"fb":p==="Instagram"?"ig":p==="Google"?"gg":"ot"; return `<span class="lp-src ${cls}">${esc(p)}</span>`; }
+function projHTML(l){
+  const a=[l.propertyType,l.budget].filter(Boolean), b=[l.timeline,l.meetMode].filter(Boolean);
+  if(!a.length&&!b.length) return `<span class="muted">${esc(l.need||"—")}</span>`;
+  return `<div class="lp-proj">${a.map((x,i)=>i?`<b>${esc(x)}</b>`:esc(x)).join(" · ")}</div>${b.length?`<div class="s">${esc(b.join(" · "))}</div>`:""}`;
+}
+function tableHTML(rows){
+  if(!rows.length) return `<div class="panel"><div class="empty"><b>No leads match.</b>New leads from the ad sheet and the website appear here by themselves, with the 5-minute call timer running.</div></div>`;
+  return `<div class="panel lp-tablewrap"><table class="lp-table"><thead><tr><th>Received</th><th>Lead</th><th>Source</th><th>Project &amp; budget</th><th>City</th><th>Tag</th><th>Current stage</th><th>Next step</th><th>Latest update</th>${isHead()?"<th>Owner</th>":""}</tr></thead><tbody>
+  ${rows.map(l=>{ const fresh=!l.firstCallAt&&!l.imported&&!["Won","Lost"].includes(l.stage);
+    return `<tr data-act="openLead" data-id="${l.id}">
+    <td data-l="Received" class="lp-when">${dtShort(l.createdAt)}</td>
+    <td data-l="Lead"><div class="lp-name">${esc(l.name)}${UI.brand==="BOTH"?` <span class="pill">${esc(l.brand)}</span>`:""}</div><div class="s mono">${esc(fmtPhone(l.phone))}${l.phone&&!phoneOk(l.phone)?` <span title="Check this number" style="color:var(--warn)">⚠</span>`:""}</div>${fresh?`<div style="margin-top:4px">${timerHTML(l)}</div>`:""}</td>
+    <td data-l="Source">${srcBadge(l)}</td>
+    <td data-l="Project & budget">${projHTML(l)}</td>
+    <td data-l="City">${esc(l.area||"—")}</td>
+    <td data-l="Tag" class="lp-stop">${tagSelect(l)}</td>
+    <td data-l="Stage" class="lp-stop">${stageSelect(l)}</td>
+    <td data-l="Next step" class="lp-stop">${nextStepHTML(l)}</td>
+    <td data-l="Latest update" class="lp-upd">${esc(lastUpdateOf(l)||"—")}</td>
+    ${isHead()?`<td data-l="Owner">${esc(nameOf(l.ownerId))}</td>`:""}</tr>`; }).join("")}
+  </tbody></table></div>`;
+}
+function boardHTML(rows){
+  const cols=LEAD_STAGES.filter(s=>s!=="Lost"||rows.some(l=>l.stage==="Lost"));
+  return `<div class="lp-board">${cols.map(st=>{ const ls=rows.filter(l=>l.stage===st);
+    return `<div class="lp-col"><div class="lp-colh"><span>${esc(st)}</span><span class="mono">${ls.length}</span></div>
+      ${ls.map(l=>`<div class="lp-card" data-act="openLead" data-id="${l.id}"><div style="display:flex;justify-content:space-between;gap:6px"><b>${esc(l.name)}</b>${l.temp?`<span class="pill ${l.temp==="Hot"?"bad":l.temp==="Warm"?"warn":""}">${esc(l.temp)}</span>`:""}</div>
+        <div class="s mono">${esc(fmtPhone(l.phone))}</div><div class="s">${[l.area,l.budget].filter(Boolean).map(esc).join(" · ")||esc(l.need||"")}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">${srcBadge(l)}${st==="Lost"?"":`<button class="lp-adv" data-act="leadAdvance" data-id="${l.id}">${st==="Won"?"Project":"Advance"} →</button>`}</div></div>`).join("")||`<div class="muted" style="font-size:.8rem;padding:8px">—</div>`}</div>`; }).join("")}</div>`;
+}
+async function setLeadStage(l, v){
+  if(v==="Lost"){ openLead(l.id); setTimeout(()=>{ const s=$("#l-stage"); if(s){ s.value="Lost"; s.dispatchEvent(new Event("change")); } },60); toast("Pick the reason it was lost"); return; }
+  await Data.upd("leads",l.id,{stage:v}); log(`${l.name} moved to ${v}`,"",l.brand); toast(`${l.name}: ${v}`);
+  if(v==="Won" && !l.jobId) openLead(l.id);
+}
+Object.assign(ACTS,{
+  lpView: v=>{ LP.view=v; render(); },
+  lpReset: ()=>{ Object.assign(LP,{q:"",plat:"",stage:"",tag:"",owner:""}); render(); },
+  lpStage: v=>{ LP.stage = LP.stage===v ? "" : v; render(); },
+  lpTag: v=>{ LP.tag = LP.tag===v ? "" : v; render(); },
+  leadAdvance: id=>{ const l=S.leads.find(x=>x.id===id); if(!l) return;
+    if(l.stage==="Won"){ if(l.jobId) ACTS.openJob(l.jobId); else openLead(id); return; }
+    const i=LEAD_STAGES.indexOf(l.stage); const nx=LEAD_STAGES[Math.min(i+1, LEAD_STAGES.indexOf("Won"))]; setLeadStage(l, nx); },
+});
+document.addEventListener("change", async e=>{
+  const t=e.target;
+  if(t.classList && t.classList.contains("lp-f")){ const k={"lp-plat":"plat","lp-stage":"stage","lp-tag":"tag","lp-owner":"owner"}[t.id]; if(k){ LP[k]=t.value; render(); } return; }
+  if(t.classList && t.classList.contains("lp-tagsel")){ const l=S.leads.find(x=>x.id===t.dataset.lead); if(!l) return; await Data.upd("leads",l.id,{temp:t.value}); log(`${l.name} tagged ${t.value||"none"}`,"",l.brand); return; }
+  if(t.classList && t.classList.contains("lp-stagesel")){ const l=S.leads.find(x=>x.id===t.dataset.lead); if(l) setLeadStage(l, t.value); }
+});
+let lpTimer=null;
+document.addEventListener("input", e=>{
+  if(e.target.id!=="lp-q") return;
+  LP.q=e.target.value; clearTimeout(lpTimer);
+  lpTimer=setTimeout(()=>{ const pos=e.target.selectionStart; render(); const n=$("#lp-q"); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(x){} } },250);
+});
+// clicks on dropdowns / buttons inside a row must not open the lead
+document.addEventListener("click", e=>{ if(e.target.closest(".lp-stop select")) e.stopPropagation(); }, true);
+
+
+/* ---------- Settings: leads from Meta / Google ad sheets ---------- */
+let LS_BRAND="AAJII", LS_CACHE={};
+const _teamLS = VIEWS.team;
+VIEWS.team = () => {
+  const base=_teamLS();
+  if(!isFounder() || !window.aajiiApi) return base;
+  setTimeout(loadLeadSetup,0);
+  return base + `<div class="panel" id="leadsync"><div class="panel-h"><h2>Leads from Meta / Google ads</h2><div class="brandswitch" role="group" aria-label="Sheet brand">${BRANDS.map(b=>`<button type="button" data-act="lsBrand" data-id="${b}" aria-pressed="${LS_BRAND===b}">${b} sheet</button>`).join("")}</div></div>
+    <ol style="margin:0 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:4px">
+      <li>Open the <b>${LS_BRAND}</b> lead Google Sheet → <b>Extensions → Apps Script</b>.</li>
+      <li>Delete what is there, click <b>Copy script</b> below, paste it, click <b>Save</b>.</li>
+      <li>Choose <b>setup</b> in the top bar → <b>Run</b> → allow the permissions (Advanced → Go to project → Allow).</li>
+      <li>Existing leads come in now (50 every 5 minutes) and new ones every 5 minutes. The sheet shows <i>Sent ✓</i> in a new "OS Status" column.</li>
+    </ol>
+    <p class="muted" style="font-size:.8rem;margin:0 0 8px">Don't want the old leads? Run <b>markOldRowsAsSkipped</b> once before setup. Leads are shared turn by turn between active Sales staff of that brand.</p>
+    <div class="actions" style="justify-content:flex-start;margin-bottom:8px"><button class="btn primary" data-act="lsCopy">Copy script</button><button class="btn" data-act="lsCopyLink">Copy lead link (for Google Ads / website form)</button></div>
+    <textarea id="ls-script" readonly style="min-height:160px;font-family:var(--f-mono);font-size:.75rem">Loading…</textarea></div>`;
+};
+async function loadLeadSetup(){
+  const box=$("#ls-script"); if(!box) return;
+  try{ if(!LS_CACHE[LS_BRAND]) LS_CACHE[LS_BRAND]=await window.aajiiApi("leadsetup?brand="+LS_BRAND); const b=$("#ls-script"); if(b) b.value=LS_CACHE[LS_BRAND].script; }
+  catch(e){ box.value="Could not load the script: "+(e.message||e); }
+}
+function copyText(t){ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>{ const b=$("#ls-script"); if(b){ b.focus(); b.select(); } toast("Press Ctrl+C to copy"); }); }
+Object.assign(ACTS,{
+  lsBrand: b=>{ LS_BRAND=b; render(); },
+  lsCopy: ()=>{ const c=LS_CACHE[LS_BRAND]; if(c) copyText(c.script); },
+  lsCopyLink: ()=>{ const c=LS_CACHE[LS_BRAND]; if(c) copyText(c.url); },
+});
 /* ===================== demo seed (local mode only) ===================== */
 function seedLocal(){
   if(store.get("aos_staff")) return;

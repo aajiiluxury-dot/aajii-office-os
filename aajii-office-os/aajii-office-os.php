@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.3.2
+ * Version: 1.4.0
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.3.2' );
+define( 'AAJII_OS_VER', '1.4.0' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -178,6 +178,7 @@ add_action( 'rest_api_init', function () {
 	register_rest_route( 'aajii/v1', '/sync', array( 'methods' => 'GET', 'permission_callback' => $member, 'callback' => 'aajii_os_rest_sync' ) );
 	register_rest_route( 'aajii/v1', '/write', array( 'methods' => 'POST', 'permission_callback' => $member, 'callback' => 'aajii_os_rest_write' ) );
 	register_rest_route( 'aajii/v1', '/user', array( 'methods' => 'POST', 'permission_callback' => $founder, 'callback' => 'aajii_os_rest_user' ) );
+	register_rest_route( 'aajii/v1', '/leadsetup', array( 'methods' => 'GET', 'permission_callback' => $founder, 'callback' => function ( WP_REST_Request $r ) { return array( 'url' => add_query_arg( 'key', aajii_os_lead_key(), aajii_os_lead_url() ), 'script' => aajii_os_apps_script( strtoupper( (string) $r->get_param( 'brand' ) ) ) ); } ) );
 	register_rest_route( 'aajii/v1', '/reset', array( 'methods' => 'POST', 'permission_callback' => $founder, 'callback' => 'aajii_os_rest_reset' ) );
 	register_rest_route( 'aajii/v1', '/link', array( 'methods' => 'POST', 'permission_callback' => $founder, 'callback' => 'aajii_os_rest_link' ) );
 	register_rest_route( 'aajii/v1', '/password', array( 'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => 'aajii_os_rest_password' ) );
@@ -396,6 +397,26 @@ function aajii_os_ingest_lead( $p, $defaults = array() ) {
 	$formname  = $take( array( 'form_name' ) );
 	$platform  = strtolower( $take( array( 'platform' ) ) );
 	$ext       = $take( array( 'lead_id', 'leadgen_id', 'id' ) );
+	$created_raw = $take( array( 'created_time', 'created_at', 'received', 'date', 'timestamp', 'submitted_at' ) );
+	$stage_raw   = $take( array( 'stage', 'current_stage', 'lead_stage', 'pipeline_stage', 'status' ) );
+	$tag_raw     = $take( array( 'tag', 'temperature', 'lead_tag', 'priority', 'lead_temperature' ) );
+	// Form answers by meaning (Meta / Google question names vary)
+	$fuzzy = function ( $words ) use ( &$f ) {
+		foreach ( $f as $k => $v ) {
+			if ( '' === (string) $v || in_array( $k, array( 'aajii_google_marker', 'is_test', 'lead_status', 'inbox_url' ), true ) ) { continue; }
+			foreach ( $words as $w ) { if ( false !== strpos( $k, $w ) ) { unset( $f[ $k ] ); return trim( str_replace( '_', ' ', (string) $v ) ); } }
+		}
+		return '';
+	};
+	$budget   = $fuzzy( array( 'budget', 'price', 'amount' ) );
+	$timeline = $fuzzy( array( 'when', 'timeline', 'start', 'months', 'plan_to' ) );
+	$meetmode = $fuzzy( array( 'meet', 'consult', 'mode', 'how_would', 'prefer' ) );
+	$project  = $fuzzy( array( 'project', 'type', 'property', 'construction', 'house', 'floor', 'bhk', 'plot' ) );
+	if ( '' === $area ) { $area = $fuzzy( array( 'city', 'district', 'location', 'place' ) ); }
+	$project = $project ? ucfirst( preg_replace_callback( '/\bg\+(\d)/i', function ( $m ) { return 'G+' . $m[1]; }, $project ) ) : '';
+	$budget  = preg_replace( '/(\d)\s*l\b/i', '$1L', preg_replace( '/(\d)\s*cr\b/i', '$1Cr', $budget ) );
+	$timeline = $timeline ? ucfirst( $timeline ) : '';
+	$meetmode = $meetmode ? ucfirst( $meetmode ) : '';
 	$is_test   = ! empty( $f['is_test'] ) && 'false' !== strtolower( (string) $f['is_test'] );
 	$google    = ! empty( $f['aajii_google_marker'] );
 	$src_in    = $take( array( 'source' ) );
@@ -440,16 +461,30 @@ function aajii_os_ingest_lead( $p, $defaults = array() ) {
 		}
 	}
 	$owner = aajii_os_pick_owner( $brand );
+	$stages_map = array( 'new' => 'New', 'contacted' => 'Contacted', 'meeting booked' => 'Meet booked', 'meet booked' => 'Meet booked', 'meeting done' => 'Meet done', 'meet done' => 'Meet done',
+		'site visit' => 'Site visit / measure', 'measurement' => 'Site visit / measure', '2d' => '2D planning', 'planning' => '2D planning', 'estimate' => 'Estimate sent', 'quotation' => 'Estimate sent',
+		'negotiation' => 'Negotiation', 'won' => 'Won', 'converted' => 'Won', 'closed won' => 'Won', 'lost' => 'Lost', 'not interested' => 'Lost', 'junk' => 'Lost' );
+	$stage = 'New';
+	$sr    = strtolower( trim( str_replace( '_', ' ', $stage_raw ) ) );
+	foreach ( $stages_map as $k => $v ) { if ( '' !== $sr && false !== strpos( $sr, $k ) ) { $stage = $v; break; } }
+	$tag = ucfirst( strtolower( trim( $tag_raw ) ) );
+	if ( ! in_array( $tag, array( 'Hot', 'Warm', 'Cold' ), true ) ) { $tag = ''; }
+	$created = $created_raw ? strtotime( $created_raw ) : false;
+	$created = ( $created && $created < time() + 600 ) ? $created * 1000 : $now;
+	$imported = $now - $created > 2 * 3600000; // older than 2 hours: an existing lead being brought in, not a fresh enquiry
+	$plat = in_array( $platform, array( 'fb', 'facebook' ), true ) ? 'Facebook' : ( in_array( $platform, array( 'ig', 'instagram' ), true ) ? 'Instagram' : ( 'Google ad' === $source ? 'Google' : '' ) );
 	$note  = implode( "\n", array_filter( array( $is_test ? 'TEST LEAD from the ad platform' : '', $ad_line, $email ? 'Email: ' . $email : '', implode( "\n", $extra ) ) ) );
 	$lead  = array(
 		'brand' => $brand, 'source' => $source, 'name' => sanitize_text_field( $name ), 'phone' => $phone10 ? $phone10 : '',
 		'email' => sanitize_email( $email ), 'area' => sanitize_text_field( $area ), 'need' => sanitize_text_field( $need ),
-		'ownerId' => $owner ? $owner['id'] : '', 'note' => sanitize_textarea_field( $note ), 'createdAt' => $now, 'slaStart' => aajii_os_sla_start( $now ),
-		'stage' => 'New', 'calls' => array(), 'by' => '', 'via' => 'auto', 'extId' => $ext, 'campaign' => $campaign,
+		'ownerId' => $owner ? $owner['id'] : '', 'note' => sanitize_textarea_field( $note ), 'createdAt' => $created, 'slaStart' => $imported ? $created : aajii_os_sla_start( $now ),
+		'stage' => $stage, 'calls' => array(), 'by' => '', 'via' => 'auto', 'extId' => $ext, 'campaign' => $campaign,
+		'platform' => $plat, 'propertyType' => sanitize_text_field( $project ), 'budget' => sanitize_text_field( $budget ), 'timeline' => sanitize_text_field( $timeline ),
+		'meetMode' => sanitize_text_field( $meetmode ), 'temp' => $tag, 'imported' => $imported, 'nextFollowUp' => ( $imported && ! in_array( $stage, array( 'Won', 'Lost' ), true ) ) ? $now : null,
 	);
 	$id = wp_generate_password( 20, false );
 	aajii_os_put( 'leads', $id, $lead );
-	aajii_os_put( 'activity', wp_generate_password( 20, false ), array( 'at' => $now, 'who' => 'Lead form', 'whoId' => '', 'brand' => $brand, 'text' => "New lead {$lead['name']} ({$source}) assigned to " . ( $owner ? $owner['name'] : 'nobody — set up Sales staff' ), 'kind' => 'warn' ) );
+	aajii_os_put( 'activity', wp_generate_password( 20, false ), array( 'at' => $now, 'who' => 'Lead form', 'whoId' => '', 'brand' => $brand, 'text' => ( $imported ? 'Imported lead ' : 'New lead ' ) . "{$lead['name']} ({$source}) assigned to " . ( $owner ? $owner['name'] : 'nobody — set up Sales staff' ), 'kind' => 'warn' ) );
 	return array( 'status' => 'created', 'msg' => 'Added to Office OS' . ( $owner ? ' · ' . $owner['name'] : '' ), 'row' => $row, 'id' => $id );
 }
 
@@ -473,22 +508,32 @@ function aajii_os_rest_lead( WP_REST_Request $r ) {
 	return array_merge( array( 'ok' => 'error' !== $res['status'] ), $res );
 }
 
-function aajii_os_apps_script() {
+function aajii_os_apps_script( $brand = 'AAJII' ) {
+	$brand = in_array( $brand, array( 'AAJII', 'GHARBANOW' ), true ) ? $brand : 'AAJII';
 	$url = aajii_os_lead_url();
 	$key = aajii_os_lead_key();
 	return <<<JS
-/* AAJII Office OS — send new leads from this Google Sheet to the Office OS.
+/* AAJII Office OS — send leads from this Google Sheet to the Office OS.
    Works for Meta (Facebook/Instagram) and Google ad lead sheets.
-   1) Run markOldRowsAsSkipped once (so old leads are not imported).
-   2) Run setup once (sends new rows every 5 minutes). Allow the permissions it asks for. */
+   Run setup once and allow the permissions: existing leads are brought in now (50 at a time),
+   new rows follow every 5 minutes. To NOT bring old leads, run markOldRowsAsSkipped first. */
 const OS_URL = '{$url}';
 const OS_KEY = '{$key}';
-const BRAND  = 'AAJII';   // AAJII or GHARBANOW
+const BRAND  = '{$brand}';   // AAJII or GHARBANOW
 const SOURCE = '';        // '' = detect automatically, or 'Meta ad' / 'Google ad'
-const SHEET  = '';        // '' = first tab, or the tab name
+const SHEET  = '';        // '' = find the tab that has a phone column, or type the tab name
 const STATUS = 'OS Status';
 
-function sheet_() { const ss = SpreadsheetApp.getActiveSpreadsheet(); return SHEET ? ss.getSheetByName(SHEET) : ss.getSheets()[0]; }
+function sheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (SHEET) return ss.getSheetByName(SHEET);
+  for (const sh of ss.getSheets()) {
+    if (sh.getLastColumn() < 2 || sh.getLastRow() < 1) continue;
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).toLowerCase());
+    if (head.some(h => /phone|mobile|whatsapp/.test(h))) return sh;
+  }
+  return ss.getSheets()[0];
+}
 function statusCol_(sh) {
   const head = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
   let c = head.indexOf(STATUS) + 1;
@@ -503,6 +548,7 @@ function sendNewLeads() {
     const data = sh.getRange(1, 1, last, width).getValues(), head = data[0];
     const rows = [];
     for (let i = 1; i < data.length && rows.length < 50; i++) {
+      if (!data[i].some(v => /\d{10}/.test(String(v).replace(/\D/g, '')))) continue; // no phone in this row
       if (String(data[i][sc - 1]).trim() || !data[i].some(String)) continue;
       const o = { _row: i + 1 };
       head.forEach((h, j) => { if (h && j !== sc - 1 && data[i][j] !== '') o[h] = data[i][j] instanceof Date ? data[i][j].toISOString() : String(data[i][j]); });
@@ -692,8 +738,8 @@ function aajii_os_admin_page() {
 		<ol>
 			<li>Open the lead sheet → <b>Extensions → Apps Script</b>.</li>
 			<li>Delete what is there, paste the code below, click <b>Save</b>. (For GHARBANOW sheets change <code>BRAND</code> to <code>'GHARBANOW'</code>.)</li>
-			<li>Choose <b>markOldRowsAsSkipped</b> in the top bar → <b>Run</b> → allow permissions. Old leads are marked and not sent.</li>
-			<li>Choose <b>setup</b> → <b>Run</b>. From now on new rows go to the Office OS every 5 minutes; the sheet shows <i>Sent ✓</i> in the new "OS Status" column.</li>
+			<li>Choose <b>setup</b> → <b>Run</b> → allow permissions. Existing leads come in now (50 every 5 minutes), new ones every 5 minutes; the sheet shows <i>Sent ✓</i> in the new "OS Status" column.</li>
+			<li>Don't want old leads? Run <b>markOldRowsAsSkipped</b> once before setup. The same steps are also in the Office OS → Settings.</li>
 		</ol>
 		<textarea class="large-text code" rows="14" readonly onclick="this.select()"><?php echo esc_textarea( aajii_os_apps_script() ); ?></textarea>
 		<h3>B. Google Ads lead form (direct, optional)</h3>
