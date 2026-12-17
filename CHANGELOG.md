@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 — phone layout
+- Emerald header with logo, page title and a brand switch button.
+- Bottom tab bar (Today, Leads, Tasks, Attendance + More) chosen by role, with red counts.
+- "More" sheet with every section, brand switch and Log out.
+- Tables turn into cards on phones; forms open as bottom sheets with Save always visible.
+- Bigger touch targets; no zoom-in when typing on iPhone.
+
 ## 1.4.2
 - Settings → Leads from Meta / Google ads: "New ad leads go to" (share or all to one person) and "Who sees which leads" (sales & marketing see all, default).
 - Leads page (founder / heads): "Assign these N to…" moves all leads currently shown to one person.
