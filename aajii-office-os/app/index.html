@@ -1554,8 +1554,8 @@ const fmtPhone = p => { const d=String(p||"").replace(/\D/g,""); return d.length
 const LP = { q:"", plat:"", stage:"", tag:"", view:"table", owner:"" };
 function lastUpdateOf(l){
   const c=(l.calls||[]).slice().sort((a,b)=>b.at-a.at)[0];
-  if(c) return `${CALL_OUTCOMES[c.outcome]||c.outcome}${c.note?" · "+c.note:""}`;
-  const n=String(l.note||"").split("\n").map(x=>x.trim()).filter(Boolean).pop(); return n||"";
+  if(c) return `${CALL_OUTCOMES[c.outcome]||c.outcome}${c.note?" · "+c.note:""} (${dtShort(c.at)})`;
+  return "";
 }
 function pipelineLeads(){
   let leads=S.leads.filter(inBrand);
@@ -1590,7 +1590,7 @@ VIEWS.leads = () => {
     <button class="kpi lp-k ${due?"alert":""}" data-act="lpStage" data-id="__follow"><span class="label">Follow-ups due</span><span class="v">${due}</span><span class="muted" style="font-size:.78rem">Due today or overdue</span></button></div>`;
   const filters=`<div class="panel lp-bar"><input id="lp-q" type="search" placeholder="Search name, phone, city…" value="${esc(LP.q)}" aria-label="Search leads" style="flex:1;min-width:200px">
     ${sel("lp-plat",LP.plat,platOpts,"Platform")}${sel("lp-stage",LP.stage,stageOpts,"Stage")}${sel("lp-tag",LP.tag,tagOpts,"Tag")}${isHead()?sel("lp-owner",LP.owner,ownerOpts,"Owner"):""}
-    <span class="muted" style="font-size:.8rem;white-space:nowrap">Showing ${shown.length} of ${all.length}</span></div>`;
+    <span class="muted" style="font-size:.8rem;white-space:nowrap">Showing ${shown.length} of ${all.length}${isHead()?"":" · your leads"}</span></div>`;
   const head=`<div class="panel-h" style="margin:0"><div class="brandswitch" role="group" aria-label="View"><button type="button" data-act="lpView" data-id="table" aria-pressed="${LP.view==="table"}">Table</button><button type="button" data-act="lpView" data-id="board" aria-pressed="${LP.view==="board"}">All stages</button></div><button class="btn primary" data-act="newLead">+ Add lead</button></div>`;
   const body = LP.view==="board" ? boardHTML(shown) : tableHTML(shown);
   const mk=monthKey(), ml=all.filter(l=>monthKey(l.createdAt)===mk);
@@ -1612,7 +1612,8 @@ function nextStepHTML(l){
 }
 function srcBadge(l){ const p=platformOf(l); const cls=p==="Facebook"?"fb":p==="Instagram"?"ig":p==="Google"?"gg":"ot"; return `<span class="lp-src ${cls}">${esc(p)}</span>`; }
 function projHTML(l){
-  const a=[l.propertyType,l.budget].filter(Boolean), b=[l.timeline,l.meetMode].filter(Boolean);
+  const fix=x=>String(x||"").replace(/\bg\s*\+\s*(\d)/gi,"G+$1");
+  const a=[fix(l.propertyType),l.budget].filter(Boolean), b=[l.timeline,l.meetMode].filter(Boolean);
   if(!a.length&&!b.length) return `<span class="muted">${esc(l.need||"—")}</span>`;
   return `<div class="lp-proj">${a.map((x,i)=>i?`<b>${esc(x)}</b>`:esc(x)).join(" · ")}</div>${b.length?`<div class="s">${esc(b.join(" · "))}</div>`:""}`;
 }

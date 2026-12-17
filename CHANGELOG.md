@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+- Lead sheet script: new OWNER setting to give all leads of one sheet to one person.
+- "Latest update" shows only calls logged by the team (not ad set names).
+- Ad set name kept with the campaign details; G+1 / G+2 written neatly.
+- Sales staff see "· your leads" next to the count.
+
 ## 1.4.0
 - New Leads / CRM pipeline like the GharBanow sheet dashboard: KPI cards (total by platform, new, hot/warm/cold, follow-ups due), search and filters, table with source, project & budget, city, tag, stage, next step with Advance, latest update; "All stages" board view; phone-friendly cards.
 - Lead import reads project type, budget, start time, meeting mode, platform, tag, stage and received time from Meta / Google sheets. Older leads come in as imported (no false "missed" timers).

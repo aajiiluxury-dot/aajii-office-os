@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.4.0' );
+define( 'AAJII_OS_VER', '1.4.1' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -393,7 +393,8 @@ function aajii_os_ingest_lead( $p, $defaults = array() ) {
 	$area      = $take( array( 'city', 'area', 'location', 'locality', 'town', 'address', 'street_address', 'postal_code' ) );
 	$need      = $take( array( 'requirement', 'need', 'service', 'services', 'what_are_you_looking_for', 'interested_in', 'message', 'your_message', 'comments' ) );
 	$campaign  = $take( array( 'campaign_name', 'campaign', 'utm_campaign' ) );
-	$adname    = $take( array( 'ad_name', 'adset_name', 'ad_group_name' ) );
+	$adname    = $take( array( 'ad_name', 'ad_group_name' ) );
+	$adset     = $take( array( 'adset_name', 'ad_set_name' ) );
 	$formname  = $take( array( 'form_name' ) );
 	$platform  = strtolower( $take( array( 'platform' ) ) );
 	$ext       = $take( array( 'lead_id', 'leadgen_id', 'id' ) );
@@ -413,7 +414,7 @@ function aajii_os_ingest_lead( $p, $defaults = array() ) {
 	$meetmode = $fuzzy( array( 'meet', 'consult', 'mode', 'how_would', 'prefer' ) );
 	$project  = $fuzzy( array( 'project', 'type', 'property', 'construction', 'house', 'floor', 'bhk', 'plot' ) );
 	if ( '' === $area ) { $area = $fuzzy( array( 'city', 'district', 'location', 'place' ) ); }
-	$project = $project ? ucfirst( preg_replace_callback( '/\bg\+(\d)/i', function ( $m ) { return 'G+' . $m[1]; }, $project ) ) : '';
+	$project = $project ? ucfirst( preg_replace_callback( '/\bg\s*\+\s*(\d)/i', function ( $m ) { return 'G+' . $m[1]; }, $project ) ) : '';
 	$budget  = preg_replace( '/(\d)\s*l\b/i', '$1L', preg_replace( '/(\d)\s*cr\b/i', '$1Cr', $budget ) );
 	$timeline = $timeline ? ucfirst( $timeline ) : '';
 	$meetmode = $meetmode ? ucfirst( $meetmode ) : '';
@@ -447,7 +448,7 @@ function aajii_os_ingest_lead( $p, $defaults = array() ) {
 	foreach ( $leads as $l ) {
 		if ( $ext && ( $l['extId'] ?? '' ) === $ext ) { return array( 'status' => 'duplicate', 'msg' => 'Already in Office OS', 'row' => $row, 'id' => $l['id'] ); }
 	}
-	$ad_line = trim( implode( ' · ', array_filter( array( $campaign ? 'Campaign: ' . $campaign : '', $adname ? 'Ad: ' . $adname : '', $formname ? 'Form: ' . $formname : '' ) ) ) );
+	$ad_line = trim( implode( ' · ', array_filter( array( $campaign ? 'Campaign: ' . $campaign : '', $adset ? 'Ad set: ' . $adset : '', $adname ? 'Ad: ' . $adname : '', $formname ? 'Form: ' . $formname : '' ) ) ) );
 	if ( $phone10 && strlen( $phone10 ) === 10 ) {
 		foreach ( $leads as $l ) {
 			if ( substr( preg_replace( '/\D/', '', $l['phone'] ?? '' ), -10 ) === $phone10 && ! in_array( $l['stage'] ?? '', array( 'Won', 'Lost' ), true ) ) {
@@ -460,7 +461,16 @@ function aajii_os_ingest_lead( $p, $defaults = array() ) {
 			}
 		}
 	}
-	$owner = aajii_os_pick_owner( $brand );
+	$owner = null;
+	$want  = trim( (string) ( $defaults['owner'] ?? '' ) );
+	if ( '' !== $want ) {
+		$w10 = aajii_os_phone10( $want );
+		foreach ( aajii_os_all( 'staff' ) as $st ) {
+			if ( ( $st['active'] ?? true ) === false ) { continue; }
+			if ( ( strlen( $w10 ) === 10 && aajii_os_phone10( $st['phone'] ?? '' ) === $w10 ) || false !== stripos( $st['name'] ?? '', $want ) ) { $owner = $st; break; }
+		}
+	}
+	if ( ! $owner ) { $owner = aajii_os_pick_owner( $brand ); }
 	$stages_map = array( 'new' => 'New', 'contacted' => 'Contacted', 'meeting booked' => 'Meet booked', 'meet booked' => 'Meet booked', 'meeting done' => 'Meet done', 'meet done' => 'Meet done',
 		'site visit' => 'Site visit / measure', 'measurement' => 'Site visit / measure', '2d' => '2D planning', 'planning' => '2D planning', 'estimate' => 'Estimate sent', 'quotation' => 'Estimate sent',
 		'negotiation' => 'Negotiation', 'won' => 'Won', 'converted' => 'Won', 'closed won' => 'Won', 'lost' => 'Lost', 'not interested' => 'Lost', 'junk' => 'Lost' );
@@ -496,14 +506,14 @@ function aajii_os_rest_lead( WP_REST_Request $r ) {
 	$key = (string) ( $q['key'] ?? ( $r->get_header( 'x_aajii_key' ) ?? ( $p['key'] ?? ( $p['google_key'] ?? '' ) ) ) );
 	if ( ! hash_equals( aajii_os_lead_key(), $key ) ) { return new WP_Error( 'bad_key', 'Wrong or missing key', array( 'status' => 401 ) ); }
 	if ( 'GET' === $r->get_method() ) { return array( 'ok' => true, 'msg' => 'AAJII Office OS lead link is working.' ); }
-	$defaults = array( 'source' => $q['source'] ?? ( $p['source'] ?? '' ), 'brand' => $q['brand'] ?? ( $p['brand'] ?? '' ) );
+	$defaults = array( 'source' => $q['source'] ?? ( $p['source'] ?? '' ), 'brand' => $q['brand'] ?? ( $p['brand'] ?? '' ), 'owner' => $q['owner'] ?? ( $p['owner'] ?? '' ) );
 	unset( $p['key'], $p['google_key'] );
 	if ( isset( $p['rows'] ) && is_array( $p['rows'] ) ) {
 		$res = array();
 		foreach ( array_slice( $p['rows'], 0, 200 ) as $row ) { $res[] = is_array( $row ) ? aajii_os_ingest_lead( $row, $defaults ) : array( 'status' => 'error', 'msg' => 'Bad row' ); }
 		return array( 'ok' => true, 'results' => $res );
 	}
-	unset( $p['source'], $p['brand'] );
+	unset( $p['source'], $p['brand'], $p['owner'] );
 	$res = aajii_os_ingest_lead( $p, $defaults );
 	return array_merge( array( 'ok' => 'error' !== $res['status'] ), $res );
 }
@@ -522,6 +532,7 @@ const OS_KEY = '{$key}';
 const BRAND  = '{$brand}';   // AAJII or GHARBANOW
 const SOURCE = '';        // '' = detect automatically, or 'Meta ad' / 'Google ad'
 const SHEET  = '';        // '' = find the tab that has a phone column, or type the tab name
+const OWNER  = '';        // '' = share between Sales staff, or a staff name / WhatsApp number to give ALL leads of this sheet to one person
 const STATUS = 'OS Status';
 
 function sheet_() {
@@ -556,7 +567,7 @@ function sendNewLeads() {
     }
     if (!rows.length) return;
     const res = UrlFetchApp.fetch(OS_URL + '?key=' + encodeURIComponent(OS_KEY), { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      payload: JSON.stringify({ brand: BRAND, source: SOURCE, rows: rows }) });
+      payload: JSON.stringify({ brand: BRAND, source: SOURCE, owner: OWNER, rows: rows }) });
     const stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM HH:mm');
     if (res.getResponseCode() !== 200) { rows.forEach(r => sh.getRange(r._row, sc).setValue('Error ' + res.getResponseCode() + ' ' + stamp)); return; }
     JSON.parse(res.getContentText()).results.forEach((r, i) => {
