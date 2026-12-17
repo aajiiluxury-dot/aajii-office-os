@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.3.1
+ * Version: 1.3.2
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.3.1' );
+define( 'AAJII_OS_VER', '1.3.2' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -705,7 +705,7 @@ function aajii_os_admin_page() {
 		<p>Installed version: <b><?php echo esc_html( AAJII_OS_VER ); ?></b>. New versions come from GitHub: WordPress shows <b>Update now</b> on the Plugins page (or updates by itself if you click <b>Enable auto-updates</b> there). Your data is never in the plugin files, and a safety copy is saved before every update.</p>
 		<form method="post"><?php wp_nonce_field( 'aajii_os_settings' ); ?>
 			<table class="form-table">
-				<tr><th><label for="upd_repo">GitHub repository</label></th><td><input class="regular-text" id="upd_repo" name="upd_repo" placeholder="username/aajii-office-os" value="<?php echo esc_attr( aajii_os_upd_repo() ); ?>"></td></tr>
+				<tr><th><label for="upd_repo">GitHub repository</label></th><td><input class="regular-text" id="upd_repo" name="upd_repo" placeholder="aajiiluxury-dot/aajii-office-os" value="<?php echo esc_attr( aajii_os_upd_repo() ? aajii_os_upd_repo() : 'aajiiluxury-dot/aajii-office-os' ); ?>"></td></tr>
 				<tr><th><label for="upd_token">Access token (private repository only)</label></th><td><input class="regular-text" id="upd_token" name="upd_token" type="password" autocomplete="off" placeholder="<?php echo aajii_os_upd_token() ? 'Saved — type to replace' : 'Leave empty for a public repository'; ?>">
 				<?php if ( aajii_os_upd_token() ) : ?><label><input type="checkbox" name="upd_token_clear" value="1"> Remove saved token</label><?php endif; ?></td></tr>
 			</table>
