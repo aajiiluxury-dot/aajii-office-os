@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.1
+- Name corrected to Indrajeet Thakur (updates the live staff record automatically, once).
+
 ## 1.7.0 — lead assignment rules
 - Only the founder and Marketing can reassign leads (owner box, bulk Assign). Blocked on the server too.
 - Sales (Jubishree, Ricky) see all leads and the Owner column, but cannot move leads.

@@ -116,4 +116,15 @@ add_action( 'upgrader_process_complete', function () { delete_transient( 'aajii_
 // Database changes for new versions run by themselves, adding only — never deleting.
 add_action( 'init', function () {
 	if ( get_option( 'aajii_os_version' ) !== AAJII_OS_VER ) { aajii_os_install(); }
+	// 1.7.1: correct spelling of Indrajeet Thakur's name (only if it still has the old spelling).
+	if ( ! get_option( 'aajii_os_fix_indrajeet' ) ) {
+		foreach ( aajii_os_all( 'staff' ) as $st ) {
+			if ( isset( $st['name'] ) && preg_match( '/^Indrajit\b/i', $st['name'] ) ) {
+				$id = $st['id']; unset( $st['id'] );
+				$st['name'] = preg_replace( '/^Indrajit\b/i', 'Indrajeet', $st['name'] );
+				aajii_os_put( 'staff', $id, $st );
+			}
+		}
+		update_option( 'aajii_os_fix_indrajeet', 1, false );
+	}
 }, 20 );
