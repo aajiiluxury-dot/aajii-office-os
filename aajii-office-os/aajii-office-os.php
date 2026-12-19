@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.6.3
+ * Version: 1.7.0
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.6.3' );
+define( 'AAJII_OS_VER', '1.7.0' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -242,9 +242,14 @@ function aajii_os_rest_write( WP_REST_Request $r ) {
 			if ( ! $own_lang ) { return new WP_Error( 'forbidden', 'Only the founder can change this', array( 'status' => 403 ) ); }
 		}
 		if ( 'leads' === $col && ! aajii_os_can_see( 'leads' ) ) { return new WP_Error( 'forbidden', 'Leads are only for Sales and Marketing', array( 'status' => 403 ) ); }
+		if ( 'leads' === $col && 'update' === $kind && array_key_exists( 'ownerId', $data ) && ! aajii_os_can_assign() ) {
+			$cur = aajii_os_get( 'leads', $id );
+			if ( ! is_array( $cur ) || (string) ( $cur['ownerId'] ?? '' ) !== (string) $data['ownerId'] ) { return new WP_Error( 'forbidden', 'Only Marketing can reassign leads', array( 'status' => 403 ) ); }
+		}
 		if ( 'delete' === $kind ) { aajii_os_remove( $col, $id ); }
 		elseif ( 'set' === $kind ) { aajii_os_put( $col, $id, $data ); }
 		else { $cur = aajii_os_get( $col, $id ); aajii_os_put( $col, $id, array_merge( is_array( $cur ) ? $cur : array(), $data ) ); }
+		if ( 'leads' === $col && 'delete' !== $kind && isset( $data['temp'] ) && ( ( 'update' === $kind && empty( $data['ownerId'] ) ) || ( 'set' === $kind && ! aajii_os_can_assign() ) ) ) { aajii_os_route_hot( $id, aajii_os_get( 'leads', $id ) ); }
 		$done++;
 	}
 	return array( 'ok' => $done, 'now' => aajii_os_ms() );
@@ -376,6 +381,47 @@ function aajii_os_pick_owner( $brand ) {
 	return null;
 }
 
+/** Who may reassign leads: founder + Marketing (or the roles set in settings.assignRoles). */
+function aajii_os_can_assign() {
+	if ( aajii_os_is_founder() ) { return true; }
+	$staff = aajii_os_get( 'staff', (string) aajii_os_staff_id() );
+	$set   = aajii_os_get( 'settings', 'main' );
+	$roles = is_array( $set ) && ! empty( $set['assignRoles'] ) && is_array( $set['assignRoles'] ) ? $set['assignRoles'] : array( 'founder', 'marketing' );
+	return is_array( $staff ) && in_array( $staff['role'] ?? '', $roles, true );
+}
+
+/** Hot / Warm leads: most go to the chosen person (default Jubishree, 75%), the rest are shared between the other Sales staff. */
+function aajii_os_hot_owner( $brand ) {
+	$set   = aajii_os_get( 'settings', 'main' );
+	$set   = is_array( $set ) ? $set : array();
+	$hot   = (string) ( $set['hotOwner'] ?? 'jubishree' );
+	$share = max( 0, min( 100, (int) ( $set['hotShare'] ?? 75 ) ) );
+	if ( '' === $hot || 'off' === $hot ) { return null; }
+	$st = aajii_os_get( 'staff', $hot );
+	if ( ! is_array( $st ) || ( $st['active'] ?? true ) === false ) { return null; }
+	$st['id'] = $hot;
+	$n = (int) get_option( 'aajii_os_hot_n', 0 ) + 1;
+	update_option( 'aajii_os_hot_n', $n, false );
+	if ( floor( $n * $share / 100 ) > floor( ( $n - 1 ) * $share / 100 ) ) { return $st; }
+	for ( $i = 0; $i < 4; $i++ ) { $o = aajii_os_pick_owner( $brand ); if ( $o && $o['id'] !== $hot ) { return $o; } }
+	return $st;
+}
+
+/** Route a lead that has just become Hot/Warm (once per lead). Returns the new owner name or ''. */
+function aajii_os_route_hot( $id, $lead ) {
+	if ( ! is_array( $lead ) || ! empty( $lead['hotRouted'] ) || ! in_array( $lead['temp'] ?? '', array( 'Hot', 'Warm' ), true ) ) { return ''; }
+	$o = aajii_os_hot_owner( $lead['brand'] ?? 'AAJII' );
+	$lead['hotRouted'] = true;
+	if ( $o && ( $lead['ownerId'] ?? '' ) !== $o['id'] ) {
+		$lead['ownerId'] = $o['id'];
+		aajii_os_put( 'leads', $id, $lead );
+		aajii_os_put( 'activity', wp_generate_password( 20, false ), array( 'at' => aajii_os_ms(), 'who' => 'Auto', 'whoId' => '', 'brand' => $lead['brand'] ?? '', 'text' => "{$lead['temp']} lead {$lead['name']} given to {$o['name']}", 'kind' => 'warn' ) );
+		return $o['name'];
+	}
+	aajii_os_put( 'leads', $id, $lead );
+	return '';
+}
+
 function aajii_os_lead_flatten( $p ) {
 	$out = array();
 	// Google Ads lead form webhook
@@ -485,6 +531,8 @@ function aajii_os_ingest_lead( $p, $defaults = array() ) {
 			if ( ( strlen( $w10 ) === 10 && aajii_os_phone10( $st['phone'] ?? '' ) === $w10 ) || false !== stripos( $st['name'] ?? '', $want ) ) { $owner = $st; break; }
 		}
 	}
+	$tag0 = ucfirst( strtolower( trim( (string) $tag_raw ) ) );
+	if ( ! $owner && in_array( $tag0, array( 'Hot', 'Warm' ), true ) ) { $owner = aajii_os_hot_owner( $brand ); }
 	if ( ! $owner ) {
 		$set = aajii_os_get( 'settings', 'main' );
 		$fix = (string) ( $set['leadOwner'] ?? '' );
@@ -510,7 +558,7 @@ function aajii_os_ingest_lead( $p, $defaults = array() ) {
 		'ownerId' => $owner ? $owner['id'] : '', 'note' => sanitize_textarea_field( $note ), 'createdAt' => $created, 'slaStart' => $imported ? $created : aajii_os_sla_start( $now ),
 		'stage' => $stage, 'calls' => array(), 'by' => '', 'via' => 'auto', 'extId' => $ext, 'campaign' => $campaign,
 		'platform' => $plat, 'propertyType' => sanitize_text_field( $project ), 'budget' => sanitize_text_field( $budget ), 'timeline' => sanitize_text_field( $timeline ),
-		'meetMode' => sanitize_text_field( $meetmode ), 'temp' => $tag, 'imported' => $imported, 'nextFollowUp' => ( $imported && ! in_array( $stage, array( 'Won', 'Lost' ), true ) ) ? $now : null,
+		'meetMode' => sanitize_text_field( $meetmode ), 'temp' => $tag, 'hotRouted' => in_array( $tag, array( 'Hot', 'Warm' ), true ), 'imported' => $imported, 'nextFollowUp' => ( $imported && ! in_array( $stage, array( 'Won', 'Lost' ), true ) ) ? $now : null,
 	);
 	$id = wp_generate_password( 20, false );
 	aajii_os_put( 'leads', $id, $lead );

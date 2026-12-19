@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 — lead assignment rules
+- Only the founder and Marketing can reassign leads (owner box, bulk Assign). Blocked on the server too.
+- Sales (Jubishree, Ricky) see all leads and the Owner column, but cannot move leads.
+- Hot & Warm leads go mostly to one person (default Jubishree, 3 of every 4); the rest go to the other Sales staff.
+  Applies when a lead arrives tagged Hot/Warm or when anyone tags it Hot/Warm (once per lead). Settings → Leads.
+
 ## 1.6.3
 - Team page on phones is now a compact list: small photo circle, name, designation, number, round Call / WhatsApp buttons (about 3x shorter).
 

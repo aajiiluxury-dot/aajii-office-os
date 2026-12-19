@@ -836,7 +836,7 @@ function leadForm(){
     <div class="field"><label for="f-bud">Budget</label><input id="f-bud" placeholder="₹30–50L"></div>
     <div class="field"><label for="f-tl">Wants to start</label><input id="f-tl" placeholder="1–3 months"></div>
     <div class="field"><label for="f-temp">Tag</label><select id="f-temp">${opts(["","Hot","Warm","Cold"],"")}</select></div>
-    <div class="field"><label for="f-own">Assign to</label><select id="f-own">${staffOpts(defOwner, sales)}</select></div>
+    <div class="field"><label for="f-own">Assign to</label><select id="f-own" ${canAssign()?"":"disabled"}>${staffOpts(canAssign()?defOwner:(ME.role==="sales"?ME.id:defOwner), sales)}</select></div>
     <div class="field"><label for="f-at">Lead came at</label><input id="f-at" type="datetime-local"></div>
     <div class="field full"><label for="f-note">Note</label><textarea id="f-note"></textarea></div>
     <div class="actions full"><button type="button" class="btn" id="cancel">Cancel</button><button class="btn primary">Save lead and start timer</button></div></form>`, ()=>{
@@ -875,7 +875,7 @@ function openLead(id){
         <div class="actions full"><button class="btn primary">Save call</button></div></form></div>
     <div class="form">
       <div class="field"><label for="l-stage">Stage</label><select id="l-stage">${opts(LEAD_STAGES,l.stage)}</select></div>
-      <div class="field"><label for="l-own">Owner</label><select id="l-own">${staffOpts(l.ownerId, s=>["sales","marketing","founder","head"].includes(s.role))}</select></div>
+      <div class="field"><label for="l-own">Owner</label><select id="l-own" ${canAssign()?"":"disabled title=\"Only Marketing can reassign leads\""}>${staffOpts(l.ownerId, s=>["sales","marketing","founder","head"].includes(s.role))}</select></div>
       <div class="field full" id="lostWrap" ${l.stage==="Lost"?"":"hidden"}><label for="l-lost">Lost reason</label><select id="l-lost">${opts(["",...LOST_REASONS],l.lostReason||"")}</select></div>
     </div>
     <div><h3 style="margin-bottom:4px">Call history</h3><div class="list">${calls.length?calls.map(k=>`<div class="row"><div class="grow"><div class="t" style="font-weight:500">${esc(CALL_OUTCOMES[k.outcome]||k.outcome)}${k.note?" · "+esc(k.note):""}</div><div class="s">${esc(nameOf(k.by))} · ${dtShort(k.at)}</div></div></div>`).join(""):`<div class="empty">No calls yet.</div>`}</div></div>
@@ -892,7 +892,7 @@ function openLead(id){
       toast("Call saved"); setTimeout(()=>openLead(l.id),150); };
     $("#l-stage").onchange=async e=>{ const v=e.target.value; $("#lostWrap").hidden=v!=="Lost"; if(v==="Lost") return; await Data.upd("leads",l.id,{stage:v}); log(`${l.name} moved to ${v}`,"",l.brand); toast("Stage updated"); };
     $("#l-lost").onchange=async e=>{ if(!e.target.value) return; await Data.upd("leads",l.id,{stage:"Lost",lostReason:e.target.value}); log(`${l.name} lost: ${e.target.value}`,"bad",l.brand); toast("Marked lost"); };
-    $("#l-own").onchange=async e=>{ await Data.upd("leads",l.id,{ownerId:e.target.value}); log(`${l.name} reassigned to ${nameOf(e.target.value)}`,"",l.brand); toast("Reassigned"); };
+    $("#l-own").onchange=async e=>{ if(!canAssign()){ toast("Only Marketing can reassign leads"); return; } await Data.upd("leads",l.id,{ownerId:e.target.value}); log(`${l.name} reassigned to ${nameOf(e.target.value)}`,"",l.brand); toast("Reassigned"); };
   });
 }
 
@@ -1840,7 +1840,7 @@ VIEWS.leads = () => {
   const filters=`<div class="panel lp-bar"><input id="lp-q" type="search" placeholder="Search name, phone, city…" value="${esc(LP.q)}" aria-label="Search leads" style="flex:1;min-width:200px">
     ${sel("lp-plat",LP.plat,platOpts,"Platform")}${sel("lp-stage",LP.stage,stageOpts,"Stage")}${sel("lp-tag",LP.tag,tagOpts,"Tag")}${(isHead()||settings().salesSeeAll!==false)?sel("lp-owner",LP.owner,ownerOpts,"Owner"):""}
     <span class="muted" style="font-size:.8rem;white-space:nowrap">Showing ${shown.length} of ${all.length}${isHead()||settings().salesSeeAll!==false?"":" · your leads"}</span>
-    ${isHead()&&shown.length?`<span style="display:flex;gap:6px;align-items:center"><select id="lp-assign" aria-label="Assign shown leads to" style="width:auto"><option value="">Assign these ${shown.length} to…</option>${activeStaff().filter(s=>["sales","marketing","head","founder"].includes(s.role)).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select><button class="btn sm" data-act="lpAssign">Assign</button></span>`:""}</div>`;
+    ${canAssign()&&shown.length?`<span style="display:flex;gap:6px;align-items:center"><select id="lp-assign" aria-label="Assign shown leads to" style="width:auto"><option value="">Assign these ${shown.length} to…</option>${activeStaff().filter(s=>["sales","marketing","head","founder"].includes(s.role)).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select><button class="btn sm" data-act="lpAssign">Assign</button></span>`:""}</div>`;
   const head=`<div class="panel-h" style="margin:0"><div class="brandswitch" role="group" aria-label="View"><button type="button" data-act="lpView" data-id="table" aria-pressed="${LP.view==="table"}">Table</button><button type="button" data-act="lpView" data-id="board" aria-pressed="${LP.view==="board"}">All stages</button></div><button class="btn primary" data-act="newLead">+ Add lead</button></div>`;
   LP.shownIds = shown.map(l=>l.id);
   const body = LP.view==="board" ? boardHTML(shown) : tableHTML(shown);
@@ -1870,7 +1870,7 @@ function projHTML(l){
 }
 function tableHTML(rows){
   if(!rows.length) return `<div class="panel"><div class="empty"><b>No leads match.</b>New leads from the ad sheet and the website appear here by themselves, with the 5-minute call timer running.</div></div>`;
-  return `<div class="panel lp-tablewrap"><table class="lp-table"><thead><tr><th>Received</th><th>Lead</th><th>Source</th><th>Project &amp; budget</th><th>City</th><th>Tag</th><th>Current stage</th><th>Next step</th><th>Latest update</th>${isHead()?"<th>Owner</th>":""}</tr></thead><tbody>
+  return `<div class="panel lp-tablewrap"><table class="lp-table"><thead><tr><th>Received</th><th>Lead</th><th>Source</th><th>Project &amp; budget</th><th>City</th><th>Tag</th><th>Current stage</th><th>Next step</th><th>Latest update</th>${showOwner()?"<th>Owner</th>":""}</tr></thead><tbody>
   ${rows.map(l=>{ const fresh=!l.firstCallAt&&!l.imported&&!["Won","Lost"].includes(l.stage);
     return `<tr data-act="openLead" data-id="${l.id}">
     <td data-l="Received" class="lp-when">${dtShort(l.createdAt)}</td>
@@ -1882,7 +1882,7 @@ function tableHTML(rows){
     <td data-l="Stage" class="lp-stop">${stageSelect(l)}</td>
     <td data-l="Next step" class="lp-stop">${nextStepHTML(l)}</td>
     <td data-l="Latest update" class="lp-upd">${esc(lastUpdateOf(l)||"—")}</td>
-    ${isHead()?`<td data-l="Owner">${esc(nameOf(l.ownerId))}</td>`:""}</tr>`; }).join("")}
+    ${showOwner()?`<td data-l="Owner">${esc(nameOf(l.ownerId))}</td>`:""}</tr>`; }).join("")}
   </tbody></table></div>`;
 }
 function boardHTML(rows){
@@ -1900,7 +1900,7 @@ async function setLeadStage(l, v){
 }
 Object.assign(ACTS,{
   lpView: v=>{ LP.view=v; render(); },
-  lpAssign: async ()=>{ const to=$("#lp-assign").value; if(!to){ toast("Choose a person first"); return; }
+  lpAssign: async ()=>{ if(!canAssign()){ toast("Only Marketing can reassign leads"); return; } const to=$("#lp-assign").value; if(!to){ toast("Choose a person first"); return; }
     const ids=(LP.shownIds||[]).filter(id=>{ const l=S.leads.find(x=>x.id===id); return l && l.ownerId!==to; });
     if(!ids.length){ toast("They already have these leads"); return; }
     if(!confirm(`Give ${ids.length} lead(s) to ${nameOf(to)}?`)) return;
@@ -1940,6 +1940,9 @@ VIEWS.team = () => {
     <div class="form" style="margin-bottom:14px">
       <div class="field"><label for="ls-own">New ad leads go to</label><select id="ls-own"><option value="">Share turn by turn between Sales staff</option>${activeStaff().filter(s=>["sales","marketing","head","founder"].includes(s.role)).map(s=>`<option value="${s.id}" ${settings().leadOwner===s.id?"selected":""}>All to ${esc(s.name)}</option>`).join("")}</select></div>
       <div class="field"><label for="ls-see">Who sees which leads</label><select id="ls-see"><option value="all" ${settings().salesSeeAll!==false?"selected":""}>Sales &amp; marketing see all leads</option><option value="own" ${settings().salesSeeAll===false?"selected":""}>Each person sees only their own leads</option></select></div>
+      <div class="field"><label for="ls-hot">Hot &amp; Warm leads go mostly to</label><select id="ls-hot"><option value="off" ${settings().hotOwner==="off"?"selected":""}>No special rule</option>${activeStaff().filter(s=>["sales","marketing"].includes(s.role)).map(s=>`<option value="${s.id}" ${(settings().hotOwner||"jubishree")===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
+      <div class="field"><label for="ls-share">How many of them</label><select id="ls-share">${[[50,"Half (1 of 2)"],[67,"2 of every 3"],[75,"3 of every 4"],[80,"4 of every 5"],[100,"All of them"]].map(([v,t])=>`<option value="${v}" ${Number(settings().hotShare||75)===v?"selected":""}>${t}</option>`).join("")}</select></div>
+      <p class="muted full" style="font-size:.8rem;margin:0">Only you and Marketing can reassign leads. Sales can see all leads but not move them. A lead becomes Hot/Warm when it arrives tagged that way or when anyone tags it; it is then given out once by this rule (the rest go to the other Sales staff).</p>
     </div>
     <ol style="margin:0 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:4px">
       <li>Open the <b>${LS_BRAND}</b> lead Google Sheet → <b>Extensions → Apps Script</b>.</li>
@@ -1959,6 +1962,8 @@ async function loadLeadSetup(){
 function copyText(t){ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>{ const b=$("#ls-script"); if(b){ b.focus(); b.select(); } toast("Press Ctrl+C to copy"); }); }
 document.addEventListener("change", async e=>{
   if(e.target.id==="ls-own"){ await saveSettings({leadOwner:e.target.value}); log(e.target.value?`New ad leads now go to ${nameOf(e.target.value)}`:"New ad leads shared between Sales staff"); toast("Saved"); }
+  if(e.target.id==="ls-hot"){ await saveSettings({hotOwner:e.target.value}); log(e.target.value==="off"?"Hot/Warm rule switched off":`Hot/Warm leads now go mostly to ${nameOf(e.target.value)}`); toast("Saved"); }
+  if(e.target.id==="ls-share"){ await saveSettings({hotShare:Number(e.target.value)}); toast("Saved"); }
   if(e.target.id==="ls-see"){ await saveSettings({salesSeeAll:e.target.value==="all"}); log(e.target.value==="all"?"Sales team sees all leads":"Each person sees only their own leads"); toast("Saved"); }
 });
 Object.assign(ACTS,{
@@ -2033,6 +2038,8 @@ function navRoleOK(n){
   if(ME.role==="founder" || NAV_LOCKED.includes(n.id)) return true;
   const r=rolesFor(n.id, n.roles); return r==="*" || r.includes(ME.role);
 }
+const canAssign = () => !!ME && (ME.role==="founder" || (settings().assignRoles||["founder","marketing"]).includes(ME.role));
+const showOwner = () => isHead() || canAssign() || settings().salesSeeAll!==false;
 const canLeads = () => navRoleOK({id:"leads",roles:NAV_DEF.leads});
 (function(){ const f=NAV.findIndex(n=>n.id==="franchise"); if(f>=0) NAV.splice(f,1); })(); /* Franchise hidden for now — delete this line to bring it back */
 (function(){ const i=NAV.findIndex(n=>n.id==="me"); NAV.splice(i<0?NAV.length:i,0,{id:"directory", label:"Team", roles:"*"}); })();
