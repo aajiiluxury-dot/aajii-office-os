@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 — GPS attendance
+- Check in / check out takes the phone location (only at that moment). Inside 150 m of the office = normal check-in.
+- Outside (or location off): staff pick a reason (At site + which site, Client meeting, Factory, Market, Other); entry waits for approval.
+- Attendance page: Location column with distance + map link; heads get Outside check-ins to approve (Approve / Reject).
+- Rejected days count as absent in scorecards.
+- Settings → Attendance GPS: set office location by standing in the office, or paste from Google Maps; radius (default 150 m).
+
 ## 1.8.2 — email login
 - Staff can log in with their WhatsApp number or the email on their profile. Login box says "WhatsApp number or Email" (no more "Username").
 - Staff email is copied to their login (once for existing staff, and on every save/approval) so "Lost your password?" emails them a reset link.

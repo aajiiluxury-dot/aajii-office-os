@@ -579,7 +579,7 @@ function workingDaysSoFar(mk){
 }
 function scorecard(s, mk){
   const wd = workingDaysSoFar(mk);
-  const att = S.attendance.filter(a=>a.staffId===s.id && a.date?.startsWith(mk));
+  const att = S.attendance.filter(a=>a.staffId===s.id && a.date?.startsWith(mk) && a.geo!=="rejected");
   const lateDays = att.filter(a=>a.late).length;
   const attPct = Math.min(100, Math.round(att.length/wd*100));
   const tasks = S.tasks.filter(t=>t.assignee===s.id && monthKey(t.due||t.createdAt)===mk);
@@ -1500,7 +1500,7 @@ function workingDaysIn(from,to){
 }
 function scoreRange(s, from, to){
   const wd = workingDaysIn(from,to); const hs=holidaySet();
-  const att = S.attendance.filter(a=>a.staffId===s.id && a.date>=from && a.date<=to && !hs.has(a.date));
+  const att = S.attendance.filter(a=>a.staffId===s.id && a.date>=from && a.date<=to && !hs.has(a.date) && a.geo!=="rejected");
   const lateDays = att.filter(a=>a.late).length;
   const attPct = wd ? Math.min(100, Math.round(att.length/wd*100)) : null;
   const tasks = S.tasks.filter(t=>t.assignee===s.id && inRange(t.due||t.createdAt,from,to));
@@ -2150,6 +2150,107 @@ Object.assign(ACTS,{
   joinCopy: async()=>{ try{ await navigator.clipboard.writeText(JOIN_URL); toast("Link copied"); }catch(_){ toast("Select the link and copy it"); } },
   joinRenew: ()=>{ if(confirm("Make a new link? The old link stops working.")) { JOIN_URL=""; loadJoinUrl(true); toast("New link ready"); } },
   joinYes: id=>joinDecide(id,true), joinNo: id=>joinDecide(id,false)
+});
+/* ===================== GPS ATTENDANCE (150 m office radius) ===================== */
+const GEO = {
+  office(){ const st=settings(); return (st.officeLat!=null && st.officeLng!=null && st.officeLat!=="" ) ? {lat:Number(st.officeLat), lng:Number(st.officeLng), r:Number(st.officeRadius||150)} : null; },
+  dist(a,b){ const R=6371000, t=x=>x*Math.PI/180, dLa=t(b.lat-a.lat), dLo=t(b.lng-a.lng); const h=Math.sin(dLa/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dLo/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(h))); },
+  get(){ return new Promise((res,rej)=>{ if(!navigator.geolocation) return rej(new Error("This phone/browser can't share location"));
+    navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6), lng:+p.coords.longitude.toFixed(6), acc:Math.round(p.coords.accuracy)}),
+      e=>rej(new Error(e.code===1?"Location permission was blocked":e.code===3?"Location took too long":"Location not available")), {enableHighAccuracy:true, timeout:20000, maximumAge:0}); }); },
+  fmt(m){ return m==null?"":m<1000?m+" m":(m/1000).toFixed(1)+" km"; },
+  map(l){ return l?`https://www.google.com/maps?q=${l.lat},${l.lng}`:""; },
+  judge(loc){ const o=GEO.office(); if(!o||!loc) return {inside:null, dist:null};
+    const d=GEO.dist(o,loc); return {dist:d, inside: d <= o.r + Math.min(loc.acc||0, 50)}; }
+};
+function geoBadge(a){
+  if(!a) return "";
+  const l=a.loc, map=l?` <a href="${GEO.map(l)}" target="_blank" rel="noopener" class="muted" style="font-size:.75rem">map</a>`:"";
+  if(a.where==="Office" && a.geo==="pending") return `<span class="pill good">In office${a.dist!=null?" · "+GEO.fmt(a.dist):""}</span>${map} <span class="pill warn">Check-out outside</span>`;
+  if(a.where==="Office" && a.geo==="ok") return `<span class="pill good">In office${a.dist!=null?" · "+GEO.fmt(a.dist):""}</span>${map}`;
+  if(!a.geo) return `<span class="pill">${esc(a.where||"Office")}</span>`;
+  const why=a.reason?` · ${esc(a.reason)}`:"";
+  if(a.geo==="approved") return `<span class="pill good">Approved</span> <span class="muted" style="font-size:.78rem">${a.dist!=null?GEO.fmt(a.dist)+" away":"no location"}${why}</span>${map}`;
+  if(a.geo==="rejected") return `<span class="pill bad">Rejected</span> <span class="muted" style="font-size:.78rem">${a.dist!=null?GEO.fmt(a.dist)+" away":"no location"}${why}</span>${map}`;
+  if(a.geo==="noloc") return `<span class="pill warn">No location</span> <span class="muted" style="font-size:.78rem">${why.slice(3)}</span>`;
+  return `<span class="pill warn">Outside · ${GEO.fmt(a.dist)}</span> <span class="muted" style="font-size:.78rem">${why.slice(3)}</span>${map}`;
+}
+function outsideForm(info, done){
+  const jobs=(S.jobs||[]).filter(j=>!(j.stage>=JOB_STAGES.length-2)).map(j=>j.client||j.name||j.title).filter(Boolean);
+  openModal(info.noloc?"Location not available":"You are outside the office", `<div style="padding:4px 2px"><p class="muted" style="margin:0 0 6px">${info.noloc?`${esc(info.err)}. Turn on <b>Location</b> on your phone and allow it for this site, then try again.`:`You are <b>${GEO.fmt(info.dist)}</b> from the office (allowed: ${GEO.office().r} m).`}</p>
+    <p class="muted" style="margin:0 0 10px;font-size:.85rem">You can still ${info.out?"check out":"check in"} with a reason. It will be marked for approval.</p>
+    <form id="gf" class="grid2" style="gap:12px">
+      <div class="field full"><label for="g-why">Where are you?</label><select id="g-why"><option value="At site">At site</option><option value="Client meeting">Client meeting</option><option value="Factory">Factory</option><option value="Market / vendor">Market / vendor</option><option value="Other">Other</option></select></div>
+      <div class="field full" id="g-sitew"><label for="g-site">Which site</label>${jobs.length?`<select id="g-site"><option value="">Choose…</option>${jobs.map(j=>`<option>${esc(j)}</option>`).join("")}</select>`:`<input id="g-site" placeholder="Site / client name">`}</div>
+      <div class="field full"><label for="g-note">Note</label><input id="g-note" placeholder="e.g. Measurement at Beltola"></div>
+      <div class="actions full">${info.noloc?`<button type="button" class="btn" id="g-retry">Try location again</button>`:""}<button type="button" class="btn" id="cancel">Cancel</button><button class="btn primary">${info.out?"Check out":"Check in"} with reason</button></div></form></div>`, ()=>{
+    $("#cancel").onclick=closeModal;
+    const sw=()=>{ $("#g-sitew").style.display=$("#g-why").value==="At site"?"":"none"; }; $("#g-why").onchange=sw; sw();
+    if($("#g-retry")) $("#g-retry").onclick=()=>{ closeModal(); info.retry(); };
+    $("#gf").onsubmit=e=>{ e.preventDefault(); const w=$("#g-why").value, site=$("#g-site")?$("#g-site").value.trim():"", note=$("#g-note").value.trim();
+      if(w==="At site" && !site){ toast("Choose the site"); return; } if(w==="Other" && !note){ toast("Write where you are"); return; }
+      closeModal(); done([w==="At site"?`At site: ${site}`:w, note].filter(Boolean).join(" — ")); };
+  });
+}
+async function geoCheck(out){
+  toast("Getting your location…");
+  let loc=null, err="";
+  try{ loc=await GEO.get(); }catch(e){ err=e.message; }
+  const o=GEO.office();
+  if(loc && !o) return {loc, geo:"ok", dist:null, where:"Office"};            // office location not set yet: record only
+  if(loc){ const j=GEO.judge(loc); if(j.inside) return {loc, geo:"ok", dist:j.dist, where:"Office"};
+    return await new Promise(res=>outsideForm({dist:j.dist, out, retry:()=>geoCheck(out).then(res)}, reason=>res({loc, geo:"pending", dist:j.dist, where:"Outside", reason}))); }
+  return await new Promise(res=>outsideForm({noloc:true, err, out, retry:()=>geoCheck(out).then(res)}, reason=>res({loc:null, geo:"noloc", dist:null, where:"Outside", reason})));
+}
+Object.assign(ACTS,{
+  checkIn: async ()=>{
+    const g=await geoCheck(false); if(!g) return;
+    const t=now(), mine=ME.inTime||settings().inTime; const late=(new Date(t).getHours()*60+new Date(t).getMinutes())>parseHM(mine)+10;
+    await Data.set("attendance",ME.id+"_"+dayKey(),{staffId:ME.id,date:dayKey(),inAt:t,late,where:g.where,loc:g.loc,dist:g.dist,geo:g.geo,reason:g.reason||""});
+    const flag=g.geo!=="ok";
+    log(`${ME.name} checked in ${flag?`outside office (${g.dist!=null?GEO.fmt(g.dist)+" away":"no location"}${g.reason?" · "+g.reason:""}) — needs approval`:"at office"}${late?" (late)":""}`, flag||late?"warn":"good");
+    toast(flag?"Checked in — sent for approval":"Checked in at office"); render(); },
+  checkOut: async ()=>{
+    const g=await geoCheck(true); if(!g) return;
+    const id=ME.id+"_"+dayKey(); const a=S.attendance.find(x=>x.id===id)||{};
+    const patch={outAt:now(), outLoc:g.loc, outDist:g.dist, outGeo:g.geo, outReason:g.reason||""};
+    if(g.geo!=="ok" && (a.geo==="ok"||a.geo==="approved")) patch.geo="pending";
+    await Data.upd("attendance",id,patch);
+    log(`${ME.name} checked out${g.geo!=="ok"?` outside office (${g.dist!=null?GEO.fmt(g.dist):"no location"}${g.reason?" · "+g.reason:""})`:""}`, g.geo!=="ok"?"warn":"");
+    toast("Checked out"); render(); },
+  geoOk: async id=>{ await Data.upd("attendance",id,{geo:"approved",geoBy:ME.id}); const a=S.attendance.find(x=>x.id===id); log(`Outside check-in approved for ${nameOf(a&&a.staffId)}`); toast("Approved"); },
+  geoNo: async id=>{ if(!confirm("Reject this check-in? The day will count as absent.")) return; await Data.upd("attendance",id,{geo:"rejected",geoBy:ME.id}); const a=S.attendance.find(x=>x.id===id); log(`Outside check-in rejected for ${nameOf(a&&a.staffId)}`,"warn"); toast("Rejected"); },
+  geoSetHere: async ()=>{ try{ const l=await GEO.get(); if(l.acc>60 && !confirm(`Location accuracy is ${l.acc} m (not very exact). Save anyway? Better: go near a window or outside the door and try again.`)) return;
+      await saveSettings({officeLat:l.lat, officeLng:l.lng}); log("Office GPS location set"); toast(`Office location saved (±${l.acc} m)`); render(); }catch(e){ toast(e.message); } },
+});
+VIEWS.attendance = () => {
+  const today=dayKey(); const mine=S.attendance.find(a=>a.id===ME.id+"_"+today); const o=GEO.office();
+  const people=isHead()?activeStaff():[ME];
+  const pend=isHead()?S.attendance.filter(a=>["pending","noloc"].includes(a.geo)).sort((a,b)=>(b.inAt||0)-(a.inAt||0)):[];
+  const rows=people.map(s=>{ const a=S.attendance.find(x=>x.id===s.id+"_"+today); return `<tr><td>${esc(s.name)}</td><td class="num">${esc(s.inTime||settings().inTime)}</td><td class="num">${a?hhmm(a.inAt):"—"}</td><td class="num">${a&&a.outAt?hhmm(a.outAt):"—"}</td><td>${a?(a.late?`<span class="pill warn">Late</span>`:`<span class="pill good">On time</span>`):`<span class="pill bad">Not in</span>`}</td><td>${a?geoBadge(a):""}</td></tr>`; }).join("");
+  return `<div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>${mine?(mine.outAt?"Checked out at "+hhmm(mine.outAt):"Checked in at "+hhmm(mine.inAt)):"Not checked in yet"}</h2>
+      <div class="muted">Check in inside the office (within ${o?o.r:150} m). Your phone's location is checked only when you tap the button. Office hours: ${esc(ME.inTime||settings().inTime)}–${esc(ME.outTime||settings().outTime)}.</div>
+      ${mine?`<div style="margin-top:6px">${geoBadge(mine)}</div>`:""}</div>
+    ${!mine?`<button class="btn primary" data-act="checkIn">📍 Check in</button>`:!mine.outAt?`<button class="btn" data-act="checkOut">📍 Check out</button>`:`<span class="pill good">Day complete</span>`}</div>
+    ${isFounder()&&!o?`<div class="panel banner"><b>Set the office location once.</b> Stand inside the office and tap the button. Until then, check-ins record location but are not checked against the office. <button class="btn primary" data-act="geoSetHere" style="margin-left:8px">Set office location here</button></div>`:""}
+    ${pend.length?`<div class="panel"><div class="panel-h"><h3>Outside check-ins to approve <span class="pill warn">${pend.length}</span></h3></div>
+      ${pend.map(a=>`<div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:200px"><b>${esc(nameOf(a.staffId))}</b> <span class="muted">· ${a.date===today?"Today":esc(a.date)} ${hhmm(a.inAt)}${a.outAt?" – "+hhmm(a.outAt):""}</span><div>${geoBadge(a)}</div>${a.outGeo&&a.outGeo!=="ok"?`<div class="muted" style="font-size:.78rem">Check-out: ${a.outDist!=null?GEO.fmt(a.outDist)+" away":"no location"}${a.outReason?" · "+esc(a.outReason):""}${a.outLoc?` <a href="${GEO.map(a.outLoc)}" target="_blank" rel="noopener">map</a>`:""}</div>`:""}</div>
+        <div style="display:flex;gap:8px"><button class="btn" data-act="geoNo" data-id="${a.id}">Reject</button><button class="btn primary" data-act="geoOk" data-id="${a.id}">Approve</button></div></div>`).join("")}</div>`:""}
+    <div class="panel"><div class="panel-h"><h3>Today · ${new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short"})}</h3></div><div class="tablewrap"><table><tr><th>Name</th><th style="text-align:right">Due in</th><th style="text-align:right">In</th><th style="text-align:right">Out</th><th>Status</th><th>Location</th></tr>${rows}</table></div></div>`;
+};
+/* Settings → Attendance GPS (founder) */
+const _teamGeo = VIEWS.team;
+VIEWS.team = () => { const base=_teamGeo(); if(!isFounder()) return base; const o=GEO.office(), st=settings();
+  return base + `<div class="panel"><div class="panel-h"><div><h2>Attendance GPS</h2><span class="muted" style="font-size:.82rem">Check-in works within this distance of the office. Outside, staff give a reason and it waits for approval in Attendance.</span></div></div>
+    <div class="grid2" style="gap:12px">
+      <div class="field"><label for="geo-ll">Office location (latitude, longitude)</label><input id="geo-ll" placeholder="e.g. 26.1494, 91.7866" value="${o?o.lat+", "+o.lng:""}"></div>
+      <div class="field"><label for="geo-r">Allowed distance (metres)</label><input id="geo-r" type="number" min="30" max="2000" value="${esc(st.officeRadius||150)}"></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="geoSetHere">Set office location here (stand in office)</button>${o?`<a class="btn" href="${GEO.map(o)}" target="_blank" rel="noopener">Check on Google Maps</a>`:""}</div>
+    <p class="muted" style="font-size:.8rem;margin:8px 0 0">Or in Google Maps press and hold on the office, copy the numbers shown, and paste them above.</p></div>`; };
+document.addEventListener("change", async e=>{
+  if(e.target.id==="geo-ll"){ const m=e.target.value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/); if(!m){ toast("Paste like: 26.1494, 91.7866"); return; } await saveSettings({officeLat:+m[1], officeLng:+m[2]}); log("Office GPS location changed"); toast("Office location saved"); }
+  if(e.target.id==="geo-r"){ const r=Math.max(30,Math.min(2000,+e.target.value||150)); await saveSettings({officeRadius:r}); log(`Attendance radius set to ${r} m`); toast(`Radius ${r} m saved`); }
 });
 /* ===================== demo seed (local mode only) ===================== */
 function seedLocal(){
