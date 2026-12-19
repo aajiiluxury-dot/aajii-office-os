@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.6.1
+ * Version: 1.6.2
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.6.1' );
+define( 'AAJII_OS_VER', '1.6.2' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';

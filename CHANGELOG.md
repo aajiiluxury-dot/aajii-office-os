@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2 — cleaner soft look
+- Lighter, emerald-tinted shadows instead of grey; soft gradient cards and background glow.
+- Coloured top strip on number cards (green ok, red alert), gold gradient buttons, glowing gold active menu item.
+- Team cards lift on hover, gold ring on initials; frosted bottom tabs on phone; better spacing between blocks.
+
 ## 1.6.1
 - Franchise section hidden for now (for everyone, including founder).
 

@@ -391,6 +391,66 @@ td{border-bottom:1px solid rgba(191,206,196,.55)}
 .vis td,.vis th{padding:8px 6px}
 @media (max-width:700px){.tgrid{grid-template-columns:1fr 1fr;gap:14px}.tcard{padding:16px 10px}.tav{width:56px;height:56px;font-size:1.3rem}.tact .btn{flex:1;justify-content:center;padding:8px 6px}}
 @media (max-width:420px){.tgrid{grid-template-columns:1fr}}
+
+/* ===================== Soft UI refinement — v1.6.2 (cleaner shadows, depth) ===================== */
+:root{--bg:#E8F1EB;--surface:#EDF5F0;
+  --nm-d:rgba(12,62,53,.13);--nm-l:rgba(255,255,255,.95);
+  --nm-up:10px 12px 28px rgba(12,62,53,.10),-8px -8px 22px rgba(255,255,255,.9);
+  --nm-up-s:5px 6px 14px rgba(12,62,53,.11),-4px -4px 12px rgba(255,255,255,.95);
+  --nm-in:inset 3px 3px 8px rgba(12,62,53,.11),inset -3px -3px 8px rgba(255,255,255,.95);
+  --nm-in-s:inset 2px 2px 5px rgba(12,62,53,.12),inset -2px -2px 5px rgba(255,255,255,.95);
+  --card:linear-gradient(150deg,#F3F9F5 0%,#E6F0EA 100%)}
+body{background:radial-gradient(1200px 600px at 85% -10%,rgba(255,209,112,.16),transparent 60%),radial-gradient(900px 500px at 10% 110%,rgba(12,62,53,.07),transparent 60%),var(--bg);background-attachment:fixed}
+.panel,.kpi,.modal,.lp-col,.tcard,.login-card{background:var(--card);border:1px solid rgba(255,255,255,.8)!important;box-shadow:var(--nm-up)}
+.kpi{position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:0;background:linear-gradient(90deg,var(--emerald),#2F7D6B)}
+.kpi.alert::before{background:linear-gradient(90deg,#C2453B,#E58A6F)}
+.kpi.ok::before{background:linear-gradient(90deg,#1E7A4C,#5DB585)}
+.kpi.alert{background:linear-gradient(150deg,#FFF4F2,#F8E4E0);box-shadow:10px 12px 26px rgba(163,38,30,.10),-8px -8px 22px rgba(255,255,255,.9)}
+.kpi .label{color:#5B6E66}
+.kpi .v{letter-spacing:-.01em}
+.btn,.lp-adv,.x,.chip{background:linear-gradient(150deg,#F6FBF8,#E6F0EA)}
+.btn:hover,.lp-adv:hover,.chip:hover{background:linear-gradient(150deg,#FFFFFF,#EAF3ED);box-shadow:6px 8px 16px rgba(12,62,53,.13),-5px -5px 12px rgba(255,255,255,.95)}
+.btn.primary{background:linear-gradient(150deg,#FFE3A1 0%,#FFD170 45%,#EDB94B 100%);box-shadow:5px 7px 16px rgba(201,150,40,.32),-4px -4px 12px rgba(255,255,255,.9),inset 0 1px 0 rgba(255,255,255,.6)}
+.btn.primary:hover{background:linear-gradient(150deg,#FFE8B0,#FFD67E 45%,#F0BF55);box-shadow:6px 9px 20px rgba(201,150,40,.38),-4px -4px 12px rgba(255,255,255,.9)}
+.btn.primary:active{box-shadow:inset 3px 3px 7px rgba(150,105,20,.35),inset -2px -2px 6px rgba(255,240,200,.8)}
+input:not([type=checkbox]):not([type=radio]),select,textarea{background:#E3EDE7!important}
+input:focus,select:focus,textarea:focus{background:#E9F2EC!important}
+.chip[aria-pressed="true"],.brandswitch button[aria-pressed="true"]{background:linear-gradient(150deg,#14594C,#0C3E35);color:#fff;box-shadow:3px 4px 10px rgba(12,62,53,.28)}
+.brandswitch{background:#E1ECE5}
+.pill{background:#E3EDE7}
+/* rail: deep emerald with soft glow */
+.rail{background:linear-gradient(180deg,#104B40 0%,#0C3E35 45%,#082E27 100%);box-shadow:8px 0 30px rgba(12,62,53,.22)}
+.rail .nav a{color:#D7E7DE}
+.rail .nav a:hover{box-shadow:none;background:rgba(255,255,255,.07);color:#fff}
+.rail .nav a[aria-current="page"]{background:linear-gradient(150deg,#FFE3A1,#FFD170 50%,#EDB94B);box-shadow:0 6px 16px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.55)}
+.rail .btn,.brandlogo{box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.rail .btn{background:rgba(255,255,255,.06)}
+/* headings */
+h1::after{width:64px;height:3px;background:linear-gradient(90deg,#FFD170,#EDB94B)}
+.panel-h h2,.panel-h h3{color:var(--emerald)}
+/* rows */
+.row{border-bottom-color:rgba(12,62,53,.08)}
+.row.click:hover{background:rgba(255,255,255,.55);box-shadow:4px 5px 12px rgba(12,62,53,.08),-3px -3px 8px rgba(255,255,255,.9)}
+th{border-bottom-color:rgba(12,62,53,.12)!important}
+td{border-bottom-color:rgba(12,62,53,.07)}
+.lp-table tbody tr:hover td{background:rgba(255,255,255,.5)}
+/* team cards */
+.tcard{transition:transform .18s,box-shadow .18s}
+.tcard:hover{transform:translateY(-3px);box-shadow:14px 18px 34px rgba(12,62,53,.13),-8px -8px 22px rgba(255,255,255,.9)}
+.tav{background:radial-gradient(circle at 30% 25%,#1C6B5B,#0C3E35 70%);box-shadow:0 8px 18px rgba(12,62,53,.28),0 0 0 3px #F3F9F5,0 0 0 5px rgba(255,209,112,.85)}
+/* phone */
+@media (max-width:900px){
+  .mhead{background:linear-gradient(135deg,#125446,#0C3E35 60%,#0A3029)}
+  .mtabs{background:rgba(237,245,240,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 -8px 24px rgba(12,62,53,.10)}
+  .mtabs [aria-current="page"]{background:linear-gradient(150deg,#FFE3A1,#FFD170);color:var(--emerald);box-shadow:0 4px 10px rgba(201,150,40,.3)}
+  .msheet:not([hidden]){background:var(--bg)}
+  .msheet-grid a{background:var(--card)}
+  .msheet-grid a[aria-current="page"]{background:linear-gradient(150deg,#14594C,#0C3E35);box-shadow:0 6px 14px rgba(12,62,53,.25)}
+}
+@media (max-width:700px){table.mcard tr,.lp-table tr{background:var(--card)}#view{gap:16px}}
+#view{display:flex;flex-direction:column;gap:22px;min-width:0}
+#view>*{min-width:0}
 </style>
 
 <div id="root"><div class="login"><div class="login-card"><h1>AAJII Office OS</h1><p class="muted">Connecting to the office database…</p></div></div></div>
