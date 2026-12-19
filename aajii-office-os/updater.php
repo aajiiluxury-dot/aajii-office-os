@@ -116,6 +116,11 @@ add_action( 'upgrader_process_complete', function () { delete_transient( 'aajii_
 // Database changes for new versions run by themselves, adding only — never deleting.
 add_action( 'init', function () {
 	if ( get_option( 'aajii_os_version' ) !== AAJII_OS_VER ) { aajii_os_install(); }
+	// 1.8.2: copy staff emails to their logins once (for email login + password reset emails).
+	if ( ! get_option( 'aajii_os_fix_emails' ) ) {
+		foreach ( aajii_os_all( 'staff' ) as $st ) { if ( ! empty( $st['wpUser'] ) && ! empty( $st['email'] ) ) { aajii_os_sync_email( $st['wpUser'], $st['email'] ); } }
+		update_option( 'aajii_os_fix_emails', 1, false );
+	}
 	// 1.7.1: correct spelling of Indrajeet Thakur's name (only if it still has the old spelling).
 	if ( ! get_option( 'aajii_os_fix_indrajeet' ) ) {
 		foreach ( aajii_os_all( 'staff' ) as $st ) {

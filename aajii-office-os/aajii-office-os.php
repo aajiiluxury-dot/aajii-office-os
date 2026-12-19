@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.8.1
+ * Version: 1.8.2
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.8.1' );
+define( 'AAJII_OS_VER', '1.8.2' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -270,6 +270,7 @@ function aajii_os_rest_write( WP_REST_Request $r ) {
 		if ( 'delete' === $kind ) { aajii_os_remove( $col, $id ); }
 		elseif ( 'set' === $kind ) { aajii_os_put( $col, $id, $data ); }
 		else { $cur = aajii_os_get( $col, $id ); aajii_os_put( $col, $id, array_merge( is_array( $cur ) ? $cur : array(), $data ) ); }
+		if ( 'staff' === $col && 'delete' !== $kind && ( isset( $data['email'] ) || isset( $data['wpUser'] ) || isset( $data['uid'] ) ) ) { $sd = aajii_os_get( 'staff', $id ); if ( is_array( $sd ) && ! empty( $sd['wpUser'] ) ) { aajii_os_sync_email( $sd['wpUser'], $sd['email'] ?? '' ); } }
 		if ( 'leads' === $col && 'delete' !== $kind && isset( $data['temp'] ) && ( ( 'update' === $kind && empty( $data['ownerId'] ) ) || ( 'set' === $kind && ! aajii_os_can_assign() ) ) ) { aajii_os_route_hot( $id, aajii_os_get( 'leads', $id ) ); }
 		$done++;
 	}
@@ -301,6 +302,18 @@ function aajii_os_rest_link( WP_REST_Request $r ) {
 	$doc = aajii_os_get( 'staff', $sid );
 	if ( $doc ) { $doc['wpUser'] = $uid; aajii_os_put( 'staff', $sid, $doc ); }
 	return array( 'ok' => true );
+}
+
+/** Copy the staff email to their WordPress login so "Lost your password?" can email them a reset link. Never touches site admins. */
+function aajii_os_sync_email( $uid, $email ) {
+	$uid   = (int) $uid;
+	$email = sanitize_email( (string) $email );
+	if ( ! $uid || ! is_email( $email ) || user_can( $uid, 'manage_options' ) ) { return; }
+	$u = get_userdata( $uid );
+	if ( ! $u || 0 === strcasecmp( $u->user_email, $email ) ) { return; }
+	$other = email_exists( $email );
+	if ( $other && (int) $other !== $uid ) { return; }
+	wp_update_user( array( 'ID' => $uid, 'user_email' => $email ) );
 }
 
 // Keep the WordPress username equal to the staff WhatsApp number.
@@ -342,6 +355,16 @@ add_filter( 'wp_authenticate_user', function ( $user ) {
 // Staff can log in with the number saved in the Office OS even if their username is different.
 add_filter( 'authenticate', function ( $user, $username, $password ) {
 	if ( $user instanceof WP_User || '' === (string) $password ) { return $user; }
+	$uname = trim( (string) $username );
+	if ( false !== strpos( $uname, '@' ) ) { // email saved on the staff profile
+		foreach ( aajii_os_all( 'staff' ) as $s ) {
+			if ( ! empty( $s['email'] ) && 0 === strcasecmp( trim( $s['email'] ), $uname ) && ! empty( $s['wpUser'] ) && ( $s['active'] ?? true ) !== false ) {
+				$u = get_userdata( (int) $s['wpUser'] );
+				if ( $u && wp_check_password( $password, $u->user_pass, $u->ID ) ) { return $u; }
+			}
+		}
+		return $user;
+	}
 	$p = aajii_os_phone10( $username );
 	if ( strlen( $p ) !== 10 || strlen( preg_replace( '/\D/', '', (string) $username ) ) > 12 ) { return $user; }
 	foreach ( aajii_os_all( 'staff' ) as $s ) {
@@ -355,7 +378,7 @@ add_filter( 'authenticate', function ( $user, $username, $password ) {
 
 add_filter( 'login_message', function ( $m ) {
 	if ( isset( $_GET['action'] ) && 'lostpassword' === $_GET['action'] ) { // phpcs:ignore
-		$m .= '<p class="message"><b>Office staff:</b> passwords are reset by the founder in Office OS → Settings → Staff → Edit. This page is only for website admins.</p>';
+		$m .= '<p class="message"><b>Forgot your password?</b> Type the email saved on your Office OS profile and you will get a reset link. No email saved? Ask the office to set a new password for you (Members → Edit).</p>';
 	}
 	return $m;
 } );
@@ -707,9 +730,15 @@ body.login .button.wp-hide-pw .dashicons,body.login .dashicons{color:#0C3E35!imp
 </style>';
 } );
 add_filter( 'login_headerurl', function () { return home_url( '/' ); } );
+// Login page labels: WhatsApp number or email instead of "Username".
+add_filter( 'gettext', function ( $t, $text, $domain ) {
+	if ( 'default' !== $domain || ! in_array( $GLOBALS['pagenow'] ?? '', array( 'wp-login.php' ), true ) ) { return $t; }
+	$map = array( 'Username or Email Address' => 'WhatsApp number or Email', 'Username' => 'WhatsApp number or Email', 'Please enter your username or email address. You will receive an email message with instructions on how to reset your password.' => 'Enter the email saved on your Office OS profile. You will get an email with a link to set a new password.' );
+	return $map[ $text ] ?? $t;
+}, 10, 3 );
 add_filter( 'login_message', function ( $m ) {
 	if ( isset( $_GET['redirect_to'] ) && false !== strpos( wp_unslash( $_GET['redirect_to'] ), '/' . AAJII_OS_SLUG ) ) { // phpcs:ignore
-		$m .= '<p class="message"><b>AAJII Office OS</b><br>Username: your 10-digit WhatsApp number.</p>';
+		$m .= '<p class="message"><b>AAJII Office OS</b><br>Log in with your 10-digit WhatsApp number or your email.</p>';
 	}
 	return $m;
 } );

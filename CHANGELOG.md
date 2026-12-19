@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2 — email login
+- Staff can log in with their WhatsApp number or the email on their profile. Login box says "WhatsApp number or Email" (no more "Username").
+- Staff email is copied to their login (once for existing staff, and on every save/approval) so "Lost your password?" emails them a reset link.
+
 ## 1.8.1
 - Fix: people approved through the join link could not get a new password from Edit (form looked for the wrong login field).
 

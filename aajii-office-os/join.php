@@ -87,6 +87,7 @@ function aajii_os_rest_joindecide( WP_REST_Request $r ) {
 	$staff['uid']    = 'wp' . $uid;
 	foreach ( array( 'title', 'email', 'address', 'emergencyName', 'emergencyPhone', 'dob' ) as $k ) { if ( ! empty( $join[ $k ] ) ) { $staff[ $k ] = $join[ $k ]; } }
 	aajii_os_put( 'staff', $sid, $staff );
+	aajii_os_sync_email( $uid, $staff['email'] ?? '' );
 	aajii_os_remove( 'joins', $sid );
 	aajii_os_put( 'activity', wp_generate_password( 20, false ), array( 'at' => aajii_os_ms(), 'who' => $by, 'whoId' => aajii_os_staff_id(), 'brand' => '', 'text' => "{$join['name']} approved — can now log in with {$join['phone']}", 'kind' => 'ok' ) );
 	return array( 'ok' => true );
