@@ -288,6 +288,109 @@ input:focus,select:focus,textarea:focus{border-color:var(--emerald);outline:none
 .banner{border-color:var(--emerald);background:#fff}
 .timer.g{background:var(--good-bg);color:var(--good)}
 ::selection{background:var(--champagne);color:var(--emerald)}
+
+/* ===================== NEUMORPHISM (soft UI) — v1.6 ===================== */
+:root{--bg:#E4EFE7;--surface:#E4EFE7;--sunk:#E4EFE7;--nm-d:#BFCEC4;--nm-l:#FFFFFF;
+  --nm-up:7px 7px 16px var(--nm-d),-7px -7px 16px var(--nm-l);
+  --nm-up-s:4px 4px 9px var(--nm-d),-4px -4px 9px var(--nm-l);
+  --nm-in:inset 4px 4px 8px var(--nm-d),inset -4px -4px 8px var(--nm-l);
+  --nm-in-s:inset 2px 2px 5px var(--nm-d),inset -2px -2px 5px var(--nm-l);
+  --r:18px}
+body{background:var(--bg)}
+.panel,.kpi,.modal,.lp-col,.tcard,.login-card{background:var(--bg);border:1px solid rgba(255,255,255,.55)!important;border-radius:var(--r);box-shadow:var(--nm-up)}
+.panel{padding:18px}
+.kpis{gap:16px}.grid2{gap:22px}
+.kpi{padding:16px 18px}
+.kpi.alert{background:var(--bad-bg);box-shadow:7px 7px 16px #E2C3BE,-7px -7px 16px #FFFFFF}
+.lp-k{transition:box-shadow .15s}
+.lp-k:hover,.lp-k:focus-visible{box-shadow:var(--nm-in)}
+/* buttons */
+.btn,.lp-adv,.x,.chip{background:var(--bg);border:0!important;box-shadow:var(--nm-up-s);border-radius:12px;color:var(--emerald);transition:box-shadow .12s,transform .12s}
+.btn{padding:9px 16px}
+.btn:hover,.lp-adv:hover,.chip:hover{box-shadow:5px 5px 11px var(--nm-d),-5px -5px 11px var(--nm-l);background:var(--bg)}
+.btn:active,.lp-adv:active,.x:active,.chip:active{box-shadow:var(--nm-in-s);transform:translateY(1px)}
+.btn.primary{background:linear-gradient(145deg,#FFDB8A,#F2C25A);color:var(--emerald);box-shadow:5px 5px 12px #C9C29C,-5px -5px 12px #FFFFFF}
+.btn.primary:hover{background:linear-gradient(145deg,#FFE29E,#F5C65F)}
+.btn.primary:active{box-shadow:inset 3px 3px 7px #C9A44A,inset -3px -3px 7px #FFE9B5}
+.btn.danger{color:var(--bad)}.btn.good{color:var(--good)}
+.chip{padding:6px 14px}
+.chip[aria-pressed="true"]{background:var(--emerald);color:#fff;box-shadow:var(--nm-in-s),0 0 0 0 transparent}
+/* inputs: pressed-in wells */
+input:not([type=checkbox]):not([type=radio]),select,textarea{background:var(--bg)!important;border:1px solid transparent!important;border-radius:12px;box-shadow:var(--nm-in);padding:10px 12px}
+input:focus,select:focus,textarea:focus{border-color:rgba(12,62,53,.35)!important;box-shadow:var(--nm-in),0 0 0 3px rgba(12,62,53,.10)!important}
+input[type=checkbox],input[type=radio]{accent-color:var(--emerald);width:18px;height:18px}
+.lp-tagsel,.lp-stagesel{box-shadow:var(--nm-in-s)!important;padding:6px 10px}
+.lp-stagesel{background:#E3EAF4!important}
+.tag-hot{background:#F6DEDA!important}.tag-warm{background:#F6EACB!important}.tag-cold{background:#DFE8F5!important}
+/* toggles */
+.brandswitch{background:var(--bg);border:0;box-shadow:var(--nm-in);padding:5px}
+.brandswitch button{border-radius:99px}
+.brandswitch button[aria-pressed="true"]{background:var(--emerald);color:#fff;box-shadow:3px 3px 7px var(--nm-d),-2px -2px 6px rgba(255,255,255,.6)}
+/* pills, bars, banners */
+.pill{box-shadow:var(--nm-in-s);background:var(--bg)}
+.pill.good,.pill.warn,.pill.bad,.pill.acc{box-shadow:none}
+.bar{box-shadow:var(--nm-in-s);background:var(--bg);height:8px}
+.banner{background:var(--bg);border:0;box-shadow:var(--nm-in)}
+.timer{box-shadow:var(--nm-in-s)}
+/* lists and tables */
+.row{border-bottom:1px solid rgba(191,206,196,.6)}
+.row.click{border-radius:14px;padding:10px 10px}
+.row.click:hover{background:var(--bg);box-shadow:var(--nm-in-s)}
+th{border-bottom:1px solid rgba(191,206,196,.8)!important}
+td{border-bottom:1px solid rgba(191,206,196,.55)}
+.lp-table th{background:transparent}
+.lp-table tbody tr:hover td{background:rgba(255,255,255,.35)}
+.lp-col{padding:12px}
+.lp-card{background:var(--bg);border:0;border-radius:14px;box-shadow:var(--nm-up-s)}
+.lp-card:hover{box-shadow:var(--nm-in-s)}
+.lp-src{box-shadow:var(--nm-up-s)}
+/* modal */
+.modal{border-radius:22px}
+.modal-h{background:var(--bg)!important}
+.modal .actions{background:var(--bg)!important;border-top:0!important}
+/* emerald side rail, soft dark */
+.rail{background:var(--emerald);box-shadow:6px 0 18px rgba(12,62,53,.18)}
+.rail .nav{gap:6px}
+.rail .nav a{border-radius:12px;padding:9px 12px;transition:box-shadow .12s}
+.rail .nav a:hover{background:transparent;box-shadow:inset 3px 3px 7px #072B25,inset -3px -3px 7px #115146}
+.rail .nav a[aria-current="page"]{background:linear-gradient(145deg,#FFDB8A,#F2C25A);color:var(--emerald);box-shadow:4px 4px 10px #072620,-3px -3px 8px #135A4E}
+.rail .btn{background:var(--emerald);color:#fff;box-shadow:3px 3px 7px #072620,-3px -3px 7px #135A4E}
+.rail .btn:active{box-shadow:inset 3px 3px 7px #072620,inset -3px -3px 7px #135A4E}
+.brandlogo{box-shadow:4px 4px 10px #072620,-3px -3px 8px #135A4E}
+/* phone */
+@media (max-width:900px){
+  .mtabs{background:var(--bg);border-top:0;box-shadow:0 -6px 16px rgba(191,206,196,.7)}
+  .mtabs [aria-current="page"]{background:var(--bg);box-shadow:var(--nm-in-s);color:var(--emerald)}
+  .msheet:not([hidden]){background:var(--bg)}
+  .msheet-grid a{background:var(--bg);border:0;box-shadow:var(--nm-up-s)}
+  .msheet-grid a[aria-current="page"]{background:var(--emerald);color:#fff;box-shadow:var(--nm-in-s)}
+  .msheet-grip{box-shadow:var(--nm-in-s);background:var(--bg)}
+}
+@media (max-width:700px){
+  table.mcard tr{background:var(--bg);border:0;border-radius:16px;box-shadow:var(--nm-up-s);margin-bottom:14px}
+  .lp-table tr{background:var(--bg);border:0!important;border-radius:16px;box-shadow:var(--nm-up-s);margin-bottom:14px}
+  .kpis{gap:12px}
+  .kpi .v{font-size:1.55rem}
+}
+/* Team directory */
+.tsearch{margin-bottom:4px}
+.tgroup{display:flex;flex-direction:column;gap:12px}
+.tgh{font-family:var(--f-body);font-size:.78rem;text-transform:uppercase;letter-spacing:.12em;color:var(--emerald);font-weight:600;margin:6px 4px 0}
+.tgh .muted{font-weight:400}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
+.tcard{padding:20px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.tav{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:var(--emerald);color:var(--champagne);font-family:var(--f-display);font-size:1.6rem;font-weight:700;box-shadow:5px 5px 12px var(--nm-d),-5px -5px 12px var(--nm-l),inset 2px 2px 5px #135A4E,inset -2px -2px 5px #072620;margin-bottom:6px}
+.tname{font-weight:600;font-size:1.02rem;color:var(--ink)}
+.ttitle{color:var(--emerald);font-size:.86rem;font-style:italic;font-family:var(--f-display);font-size:1.05rem}
+.tdept{font-size:.7rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
+.tbrands{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tinfo{display:flex;flex-direction:column;gap:2px;font-size:.84rem;margin-top:4px}
+.tinfo a{color:var(--muted);overflow-wrap:anywhere}
+.tact{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.tact .btn{text-decoration:none;min-height:40px}
+.vis td,.vis th{padding:8px 6px}
+@media (max-width:700px){.tgrid{grid-template-columns:1fr 1fr;gap:14px}.tcard{padding:16px 10px}.tav{width:56px;height:56px;font-size:1.3rem}.tact .btn{flex:1;justify-content:center;padding:8px 6px}}
+@media (max-width:420px){.tgrid{grid-template-columns:1fr}}
 </style>
 
 <div id="root"><div class="login"><div class="login-card"><h1>AAJII Office OS</h1><p class="muted">Connecting to the office database…</p></div></div></div>
@@ -445,7 +548,7 @@ const NAV = [
   {id:"franchise", label:"Franchise", roles:["founder","head"]},
   {id:"team", label:"Settings", roles:["founder"]},
 ];
-const canSee = n => n.roles==="*" || n.roles.includes(ME.role);
+const canSee = n => navRoleOK(n);
 function navCounts(){
   const c={};
   c.leads = S.leads.filter(l=>inBrand(l)&&!l.firstCallAt&&!l.imported&&!["Won","Lost"].includes(l.stage)&&now()-l.slaStart>SLA()).length;
@@ -584,9 +687,9 @@ VIEWS.dashboard = () => {
 
   const kpi = (label,val,cls="",sub="") => `<div class="kpi ${cls}"><span class="label">${label}</span><span class="v">${val}</span>${sub?`<span class="muted" style="font-size:.76rem">${sub}</span>`:""}</div>`;
   const kpis = isHead() ? `<div class="kpis">
-      ${kpi("Leads today", todayLeads)}
+      ${canLeads()?`${kpi("Leads today", todayLeads)}
       ${kpi("Called in 5 min", rate==null?"—":rate+"%", rate==null?"":rate>=90?"ok":rate<70?"alert":"", "This month · target 90%")}
-      ${kpi("Missed leads", missed.length, missed.length?"alert":"ok", "Not called, past 5 min")}
+      ${kpi("Missed leads", missed.length, missed.length?"alert":"ok", "Not called, past 5 min")}`:""}
       ${kpi("Overdue tasks", overdue.length, overdue.length?"alert":"ok")}
       ${kpi("Delayed projects", delayed.length, delayed.length?"alert":"ok")}
       ${kpi("Approvals waiting", pending.length, pending.length?"alert":"")}
@@ -594,7 +697,7 @@ VIEWS.dashboard = () => {
     </div>` : `<div class="kpis">${kpi("My open tasks", myOpen.length)}${kpi("Overdue", overdue.length, overdue.length?"alert":"ok")}${kpi("Today", att?("In "+hhmm(att.inAt)):"Not checked in", att?"ok":"alert")}</div>`;
 
   const alertRows = [
-    ...uncalled.filter(l=>l.ownerId===ME.id || isHead()).map(l=>`<div class="row click" data-act="openLead" data-id="${l.id}"><span class="dot bad"></span><div class="grow"><div class="t">Call ${esc(l.name)} · ${esc(l.area||"")}</div><div class="s">${esc(l.source)} · ${esc(nameOf(l.ownerId))} · <span data-esc="${l.slaStart}"></span></div></div>${timerHTML(l)}</div>`),
+    ...uncalled.filter(l=>canLeads() && (l.ownerId===ME.id || isHead())).map(l=>`<div class="row click" data-act="openLead" data-id="${l.id}"><span class="dot bad"></span><div class="grow"><div class="t">Call ${esc(l.name)} · ${esc(l.area||"")}</div><div class="s">${esc(l.source)} · ${esc(nameOf(l.ownerId))} · <span data-esc="${l.slaStart}"></span></div></div>${timerHTML(l)}</div>`),
     ...(isHead()?delayed:[]).map(j=>`<div class="row click" data-act="openJob" data-id="${j.id}"><span class="dot bad"></span><div class="grow"><div class="t">Job ${esc(j.jobNo)} is behind plan</div><div class="s">${esc(j.client)} · ${JOB_STAGES[j.stage]} was due ${dShort(new Date(j.stageDue))}</div></div><span class="pill bad">Delayed</span></div>`),
     ...(isHead()?noUpd:[]).map(j=>`<div class="row click" data-act="openJob" data-id="${j.id}"><span class="dot warn"></span><div class="grow"><div class="t">No site update today · Job ${esc(j.jobNo)}</div><div class="s">${esc(j.client)} · site lead ${esc(nameOf(j.siteLeadId))}</div></div><span class="pill warn">Chase</span></div>`),
     ...(isFounder()?pending:[]).map(a=>`<div class="row click" data-act="openApproval" data-id="${a.id}"><span class="dot warn"></span><div class="grow"><div class="t">Approve ${esc(a.type.toLowerCase())}${a.amount?" · "+rupee(a.amount):""}</div><div class="s">${esc(nameOf(a.by))} · ${esc(a.note||"")}</div></div><span class="pill warn">Waiting</span></div>`),
@@ -954,6 +1057,8 @@ function staffForm(id){
     <div class="field"><label for="st-phone">WhatsApp number</label><input id="st-phone" value="${esc(s.phone||"")}"></div>
     <div class="field"><label for="st-role">Role</label><select id="st-role">${opts(Object.keys(ROLES),s.role,ROLES)}</select></div>
     <div class="field"><label for="st-dept">Department</label><input id="st-dept" value="${esc(s.dept||"")}"></div>
+    <div class="field"><label for="st-title">Designation (shown in Team)</label><input id="st-title" placeholder="e.g. Sales Executive" value="${esc(s.title||"")}"></div>
+    <div class="field"><label for="st-email">Email</label><input id="st-email" type="email" value="${esc(s.email||"")}"></div>
     <div class="field"><label for="st-in">In time</label><input id="st-in" type="time" value="${esc(s.inTime||"10:00")}"></div>
     <div class="field"><label for="st-out">Out time</label><input id="st-out" type="time" value="${esc(s.outTime||"20:00")}"></div>
     <div class="field"><label for="st-lang">Message language</label><select id="st-lang">${opts(["English","Assamese","Hindi","Bengali"],s.lang)}</select></div>
@@ -964,7 +1069,7 @@ function staffForm(id){
     <div class="actions full">${id&&s.pin?`<button type="button" class="btn danger" id="resetPin">Reset PIN</button>`:""}<button type="button" class="btn" id="cancel">Cancel</button><button class="btn primary">Save</button></div></form>`, ()=>{
       $("#cancel").onclick=closeModal;
       if($("#resetPin")) $("#resetPin").onclick=async()=>{ await Data.upd("staff",id,{pin:""}); log(`PIN reset for ${s.name}`,"warn"); toast("PIN cleared. They set a new one at next login."); closeModal(); };
-      $("#sf").onsubmit=async e=>{ e.preventDefault(); const v={name:$("#st-name").value.trim(),phone:$("#st-phone").value.trim(),role:$("#st-role").value,dept:$("#st-dept").value.trim(),inTime:$("#st-in").value,outTime:$("#st-out").value,lang:$("#st-lang").value,active:$("#st-act").value==="1",rules:$("#st-rules").value.trim(),brands:[...document.querySelectorAll('[name=stb]:checked')].map(x=>x.value)};
+      $("#sf").onsubmit=async e=>{ e.preventDefault(); const v={name:$("#st-name").value.trim(),phone:$("#st-phone").value.trim(),role:$("#st-role").value,dept:$("#st-dept").value.trim(),title:$("#st-title").value.trim(),email:$("#st-email").value.trim(),inTime:$("#st-in").value,outTime:$("#st-out").value,lang:$("#st-lang").value,active:$("#st-act").value==="1",rules:$("#st-rules").value.trim(),brands:[...document.querySelectorAll('[name=stb]:checked')].map(x=>x.value)};
         let uid=s.uid||"";
         const newPw=$("#st-pw")?$("#st-pw").value:"";
         if(window.FB_MODE && uid && (newPw || (s.phone||"")!==(v.phone||""))){ if(newPw && newPw.length<6){ toast("Password must be at least 6 characters"); return; } try{ await window.fbResetUser(uid,v.phone,newPw); if(newPw) toast("Login updated: "+v.phone.replace(/\D/g,"").slice(-10)); }catch(err){ toast("Login not updated: "+(err.message||err)); return; } }
@@ -1835,6 +1940,70 @@ function cardifyTables(root){
   });
 }
 new MutationObserver(()=>{ clearTimeout(window.__mc); window.__mc=setTimeout(()=>cardifyTables(document),30); }).observe(document.body,{childList:true,subtree:true});
+/* ===================== WHO SEES WHAT + TEAM DIRECTORY ===================== */
+const NAV_LOCKED = ["dashboard","directory","me"];
+const NAV_DEF = {
+  approvals:"*", leads:["founder","sales","marketing"], jobs:["founder","head","sales","design","site","accounts","ops"],
+  tasks:"*", schedule:"*", dispatch:["founder","head","ops","accounts","factory","site"], stock:["founder","head","ops","accounts","factory"],
+  accounts:["founder","head","accounts"], files:"*", site:["founder","head","site","ops","design"], attendance:"*",
+  reports:["founder","head"], plan:"*", groups:"*", guide:["founder","sales","marketing"], activity:["founder","head"], franchise:["founder"]
+};
+const VIS_ROLES = Object.keys(ROLES).filter(r=>r!=="founder");
+function rolesFor(id, fallback){ const m=(settings().navRoles||{})[id]; return Array.isArray(m) ? m : (NAV_DEF[id]!==undefined ? NAV_DEF[id] : fallback); }
+function navRoleOK(n){
+  if(!ME) return false;
+  if(n.id==="team") return ME.role==="founder";
+  if(ME.role==="founder" || NAV_LOCKED.includes(n.id)) return true;
+  const r=rolesFor(n.id, n.roles); return r==="*" || r.includes(ME.role);
+}
+const canLeads = () => navRoleOK({id:"leads",roles:NAV_DEF.leads});
+(function(){ const i=NAV.findIndex(n=>n.id==="me"); NAV.splice(i<0?NAV.length:i,0,{id:"directory", label:"Team", roles:"*"}); })();
+MICON.directory='<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/>';
+
+let dirQ="";
+const DEPT_ORDER=["Management","Operations","Marketing & Sales","Sales","Marketing","Design","Site execution","Site","Accounts","Factory"];
+const initials = n => String(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
+const phone10 = p => String(p||"").replace(/\D/g,"").slice(-10);
+VIEWS.directory = () => {
+  const q=dirQ.toLowerCase();
+  const people=activeStaff().filter(s=>!q || [s.name,s.title,s.dept,ROLES[s.role],s.phone,s.email].join(" ").toLowerCase().includes(q))
+    .sort((a,b)=>(a.role==="founder"?0:a.role==="head"?1:2)-(b.role==="founder"?0:b.role==="head"?1:2) || a.name.localeCompare(b.name));
+  const groups={}; people.forEach(s=>{ const d=s.dept||ROLES[s.role]||"Team"; (groups[d]=groups[d]||[]).push(s); });
+  const order=Object.keys(groups).sort((a,b)=>{ const ia=DEPT_ORDER.indexOf(a), ib=DEPT_ORDER.indexOf(b); return (ia<0?99:ia)-(ib<0?99:ib) || a.localeCompare(b); });
+  const card = s => { const p=phone10(s.phone); return `<article class="tcard">
+      <div class="tav" aria-hidden="true">${esc(initials(s.name))}</div>
+      <div class="tname">${esc(s.name)}${s.id===ME.id?` <span class="pill">You</span>`:""}</div>
+      <div class="ttitle">${esc(s.title||ROLES[s.role]||"")}</div>
+      <div class="tdept">${esc(s.dept||ROLES[s.role]||"")}</div>
+      <div class="tbrands">${(s.brands||[]).map(b=>`<span class="pill">${b==="GHARBANOW"?"GharBanow":b}</span>`).join("")}</div>
+      <div class="tinfo">${p?`<span class="mono">+91 ${p.slice(0,5)} ${p.slice(5)}</span>`:`<span class="muted">No number yet</span>`}${s.email?`<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>`:""}</div>
+      <div class="tact">${p?`<a class="btn" href="tel:+91${p}">Call</a><a class="btn primary" href="https://wa.me/91${p}" target="_blank" rel="noopener">WhatsApp</a>`:""}${isFounder()?`<button class="btn" data-act="editStaff" data-id="${s.id}">Edit</button>`:""}</div>
+    </article>`; };
+  return `<div class="panel tsearch"><div class="panel-h" style="margin:0"><div><h2>Our team</h2><span class="muted" style="font-size:.82rem">${activeStaff().length} people · AAJII &amp; GharBanow</span></div>
+      <input id="dir-q" type="search" placeholder="Search name, designation, number…" value="${esc(dirQ)}" style="max-width:320px" aria-label="Search team"></div></div>
+    ${order.length?`<div class="tgrid">${order.flatMap(d=>groups[d]).map(card).join("")}</div>`:`<div class="panel empty">No one matches “${esc(dirQ)}”.</div>`}
+    ${isFounder()?`<p class="muted" style="font-size:.8rem">Designation, number and email are changed from <b>Settings → Team</b> (Edit person).</p>`:""}`;
+};
+document.addEventListener("input", e=>{ if(e.target.id==="dir-q"){ dirQ=e.target.value; const pos=e.target.selectionStart; render(); const el=$("#dir-q"); if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(_){} } } });
+
+/* Settings → Who sees what */
+const _teamVis = VIEWS.team;
+VIEWS.team = () => {
+  const base=_teamVis(); if(!isFounder()) return base;
+  const secs=NAV.filter(n=>!NAV_LOCKED.includes(n.id) && n.id!=="team");
+  const has=(id,r)=>{ const x=rolesFor(id, (NAV.find(n=>n.id===id)||{}).roles); return x==="*" || x.includes(r); };
+  return base + `<div class="panel" id="vis"><div class="panel-h"><div><h2>Who sees what</h2><span class="muted" style="font-size:.82rem">Tick the sections each role can open. You (founder) always see everything. Today, Team and My settings are open to all.</span></div><button class="btn" data-act="visReset">Reset to default</button></div>
+    <div class="tablewrap"><table class="vis"><thead><tr><th>Section</th>${VIS_ROLES.map(r=>`<th style="text-align:center">${esc(ROLES[r])}</th>`).join("")}</tr></thead><tbody>
+    ${secs.map(n=>`<tr><td><b>${esc(n.label)}</b></td>${VIS_ROLES.map(r=>`<td style="text-align:center"><input type="checkbox" style="width:auto" data-vis="${n.id}|${r}" aria-label="${esc(ROLES[r])} can see ${esc(n.label)}" ${has(n.id,r)?"checked":""}></td>`).join("")}</tr>`).join("")}
+    </tbody></table></div></div>`;
+};
+document.addEventListener("change", async e=>{
+  const v=e.target.dataset&&e.target.dataset.vis; if(!v) return;
+  const [id]=v.split("|"); const roles=["founder",...[...document.querySelectorAll(`[data-vis^="${id}|"]`)].filter(x=>x.checked).map(x=>x.dataset.vis.split("|")[1])];
+  await saveSettings({navRoles:{...(settings().navRoles||{}),[id]:roles}});
+  log(`Changed who sees ${(NAV.find(n=>n.id===id)||{}).label||id}`); toast("Saved");
+});
+Object.assign(ACTS,{ visReset: async()=>{ await saveSettings({navRoles:{}}); log("Section access reset to default"); toast("Reset to default"); render(); } });
 /* ===================== demo seed (local mode only) ===================== */
 function seedLocal(){
   if(store.get("aos_staff")) return;

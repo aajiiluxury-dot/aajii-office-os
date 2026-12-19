@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.5.0
+ * Version: 1.6.0
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.5.0' );
+define( 'AAJII_OS_VER', '1.6.0' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -190,6 +190,18 @@ add_filter( 'rest_post_dispatch', function ( $res, $server, $req ) {
 	return $res;
 }, 10, 3 );
 
+/** Can the logged-in person see a section? Same rule as the app: Settings → Who sees what, else the default. */
+function aajii_os_can_see( $section ) {
+	if ( aajii_os_is_founder() ) { return true; }
+	$staff = aajii_os_get( 'staff', (string) aajii_os_staff_id() );
+	$role  = is_array( $staff ) ? ( $staff['role'] ?? '' ) : '';
+	$set   = aajii_os_get( 'settings', 'main' );
+	$map   = is_array( $set ) && isset( $set['navRoles'] ) && is_array( $set['navRoles'] ) ? $set['navRoles'] : array();
+	$defaults = array( 'leads' => array( 'founder', 'sales', 'marketing' ) );
+	$allowed  = isset( $map[ $section ] ) && is_array( $map[ $section ] ) ? $map[ $section ] : ( $defaults[ $section ] ?? array() );
+	return in_array( $role, $allowed, true );
+}
+
 function aajii_os_rest_me() {
 	return array( 'staffId' => aajii_os_staff_id(), 'founder' => aajii_os_is_founder(), 'now' => aajii_os_ms() );
 }
@@ -200,7 +212,9 @@ function aajii_os_rest_sync( WP_REST_Request $r ) {
 	$now   = aajii_os_ms();
 	$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT col, id, data, updated, deleted FROM ' . aajii_os_table() . ' WHERE updated > %d ORDER BY updated ASC', $since ), ARRAY_A );
 	$docs  = array();
+	$leads = aajii_os_can_see( 'leads' );
 	foreach ( (array) $rows as $row ) {
+		if ( 'leads' === $row['col'] && ! $leads ) { continue; } // leads only for the roles allowed in Settings → Who sees what
 		$docs[] = array( 'c' => $row['col'], 'id' => $row['id'], 'u' => (int) $row['updated'], 'x' => (int) $row['deleted'], 'd' => $row['deleted'] ? null : json_decode( $row['data'] ) );
 	}
 	return array( 'now' => $now, 'docs' => $docs );
@@ -227,6 +241,7 @@ function aajii_os_rest_write( WP_REST_Request $r ) {
 			$own_lang = ( 'staff' === $col && 'update' === $kind && $id === $me && array_keys( $data ) === array( 'lang' ) );
 			if ( ! $own_lang ) { return new WP_Error( 'forbidden', 'Only the founder can change this', array( 'status' => 403 ) ); }
 		}
+		if ( 'leads' === $col && ! aajii_os_can_see( 'leads' ) ) { return new WP_Error( 'forbidden', 'Leads are only for Sales and Marketing', array( 'status' => 403 ) ); }
 		if ( 'delete' === $kind ) { aajii_os_remove( $col, $id ); }
 		elseif ( 'set' === $kind ) { aajii_os_put( $col, $id, $data ); }
 		else { $cur = aajii_os_get( $col, $id ); aajii_os_put( $col, $id, array_merge( is_array( $cur ) ? $cur : array(), $data ) ); }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 — soft (neumorphic) look, Team page, who sees what
+- New soft "neumorphism" look: raised cards and buttons, pressed-in fields, emerald rail with gold active item.
+- New **Team** page for everyone: photo initials, designation, department, brands, number with Call / WhatsApp, email.
+- Staff form gets Designation and Email.
+- **Leads only for Sales & Marketing** (and founder). Blocked on the server too, so others can't load lead data.
+- Settings → **Who sees what**: tick which roles can open each section. Sensible defaults per role.
+- Lead numbers removed from the Today page for people who can't see leads.
+
 ## 1.5.0 — phone layout
 - Emerald header with logo, page title and a brand switch button.
 - Bottom tab bar (Today, Leads, Tasks, Attendance + More) chosen by role, with red counts.
