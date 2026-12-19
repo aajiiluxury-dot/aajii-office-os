@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.1
+- Franchise section hidden for now (for everyone, including founder).
+
 ## 1.6.0 — soft (neumorphic) look, Team page, who sees what
 - New soft "neumorphism" look: raised cards and buttons, pressed-in fields, emerald rail with gold active item.
 - New **Team** page for everyone: photo initials, designation, department, brands, number with Call / WhatsApp, email.

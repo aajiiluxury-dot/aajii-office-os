@@ -1957,6 +1957,7 @@ function navRoleOK(n){
   const r=rolesFor(n.id, n.roles); return r==="*" || r.includes(ME.role);
 }
 const canLeads = () => navRoleOK({id:"leads",roles:NAV_DEF.leads});
+(function(){ const f=NAV.findIndex(n=>n.id==="franchise"); if(f>=0) NAV.splice(f,1); })(); /* Franchise hidden for now — delete this line to bring it back */
 (function(){ const i=NAV.findIndex(n=>n.id==="me"); NAV.splice(i<0?NAV.length:i,0,{id:"directory", label:"Team", roles:"*"}); })();
 MICON.directory='<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/>';
 
