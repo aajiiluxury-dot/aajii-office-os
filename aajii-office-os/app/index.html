@@ -534,6 +534,7 @@ const staffById = id => S.staff.find(s=>s.id===id);
 const nameOf = id => staffById(id)?.name || "Unassigned";
 const isFounder = () => ME?.role==="founder";
 const isHead = () => ME?.role==="founder" || ME?.role==="head";
+const isAdmin = () => !!ME && (((S.settings||[]).find(x=>x.id==="main")||{}).osAdmins||["indrajit"]).includes(ME.id);
 const inBrand = x => UI.brand==="BOTH" || !x.brand || x.brand===UI.brand;
 const activeStaff = () => S.staff.filter(s=>s.active!==false).sort((a,b)=>(a.role==="founder"?-1:0)-(b.role==="founder"?-1:0)||a.name.localeCompare(b.name));
 
@@ -1939,7 +1940,7 @@ let LS_BRAND="AAJII", LS_CACHE={};
 const _teamLS = VIEWS.team;
 VIEWS.team = () => {
   const base=_teamLS();
-  if(!isFounder() || !window.aajiiApi) return base;
+  if(!isAdmin() || !window.aajiiApi) return base;
   setTimeout(loadLeadSetup,0);
   return base + `<div class="panel" id="leadsync"><div class="panel-h"><h2>Leads from Meta / Google ads</h2><div class="brandswitch" role="group" aria-label="Sheet brand">${BRANDS.map(b=>`<button type="button" data-act="lsBrand" data-id="${b}" aria-pressed="${LS_BRAND===b}">${b} sheet</button>`).join("")}</div></div>
     <div class="form" style="margin-bottom:14px">
@@ -2039,13 +2040,14 @@ const VIS_ROLES = Object.keys(ROLES).filter(r=>r!=="founder");
 function rolesFor(id, fallback){ const m=(settings().navRoles||{})[id]; return Array.isArray(m) ? m : (NAV_DEF[id]!==undefined ? NAV_DEF[id] : fallback); }
 function navRoleOK(n){
   if(!ME) return false;
-  if(n.id==="team") return ME.role==="founder";
-  if(ME.role==="founder" || NAV_LOCKED.includes(n.id)) return true;
+  if(n.id==="team") return isAdmin();
+  if(ME.role==="founder" || isAdmin() || NAV_LOCKED.includes(n.id)) return true;
   const r=rolesFor(n.id, n.roles); return r==="*" || r.includes(ME.role);
 }
 const canAssign = () => !!ME && (ME.role==="founder" || (settings().assignRoles||["founder","marketing"]).includes(ME.role));
 const showOwner = () => isHead() || canAssign() || settings().salesSeeAll!==false;
 const canLeads = () => navRoleOK({id:"leads",roles:NAV_DEF.leads});
+(function(){ const t=NAV.find(n=>n.id==="team"); if(t) t.label="Admin"; })();
 (function(){ const f=NAV.findIndex(n=>n.id==="franchise"); if(f>=0) NAV.splice(f,1); })(); /* Franchise hidden for now — delete this line to bring it back */
 (function(){ const i=NAV.findIndex(n=>n.id==="me"); NAV.splice(i<0?NAV.length:i,0,{id:"directory", label:"Team", roles:"*"}); })();
 MICON.directory='<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/>';
@@ -2071,19 +2073,19 @@ VIEWS.directory = () => {
       <div class="tdept">${esc(s.dept||ROLES[s.role]||"")}</div>
       <div class="tbrands">${(s.brands||[]).map(b=>`<span class="pill">${b==="GHARBANOW"?"GharBanow":b}</span>`).join("")}</div>
       <div class="tinfo">${p?`<span class="mono">+91 ${p.slice(0,5)} ${p.slice(5)}</span>`:`<span class="muted">No number yet</span>`}${s.email?`<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>`:""}</div>
-      <div class="tact">${p?`<a class="btn" href="tel:+91${p}" aria-label="Call ${esc(s.name)}">${TI.call}<span class="tl">Call</span></a><a class="btn primary" href="https://wa.me/91${p}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(s.name)}">${TI.wa}<span class="tl">WhatsApp</span></a>`:""}${(isFounder()||(isTeamAdmin()&&s.role!=="founder"))?`<button class="btn" data-act="editStaff" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">${TI.edit}<span class="tl">Edit</span></button>`:""}</div>
+      <div class="tact">${p?`<a class="btn" href="tel:+91${p}" aria-label="Call ${esc(s.name)}">${TI.call}<span class="tl">Call</span></a><a class="btn primary" href="https://wa.me/91${p}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(s.name)}">${TI.wa}<span class="tl">WhatsApp</span></a>`:""}${(isAdmin()||(isTeamAdmin()&&s.role!=="founder"))?`<button class="btn" data-act="editStaff" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">${TI.edit}<span class="tl">Edit</span></button>`:""}</div>
     </article>`; };
   return `<div class="panel tsearch"><div class="panel-h" style="margin:0"><div><h2>Our team</h2><span class="muted" style="font-size:.82rem">${activeStaff().length} people · AAJII &amp; GharBanow</span></div>
       <input id="dir-q" type="search" placeholder="Search name, designation, number…" value="${esc(dirQ)}" style="max-width:320px" aria-label="Search team"></div></div>
     ${order.length?`<div class="tgrid">${order.flatMap(d=>groups[d]).map(card).join("")}</div>`:`<div class="panel empty">No one matches “${esc(dirQ)}”.</div>`}
-    ${isFounder()?`<p class="muted" style="font-size:.8rem">Designation, number and email are changed from <b>Settings → Team</b> (Edit person).</p>`:""}`;
+    ${isAdmin()?`<p class="muted" style="font-size:.8rem">Designation, number and email are changed from <b>Members → Edit</b>.</p>`:""}`;
 };
 document.addEventListener("input", e=>{ if(e.target.id==="dir-q"){ dirQ=e.target.value; const pos=e.target.selectionStart; render(); const el=$("#dir-q"); if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(_){} } } });
 
 /* Settings → Who sees what */
 const _teamVis = VIEWS.team;
 VIEWS.team = () => {
-  const base=_teamVis(); if(!isFounder()) return base;
+  const base=_teamVis(); if(!isAdmin()) return base;
   const secs=NAV.filter(n=>!NAV_LOCKED.includes(n.id) && n.id!=="team");
   const has=(id,r)=>{ const x=rolesFor(id, (NAV.find(n=>n.id===id)||{}).roles); return x==="*" || x.includes(r); };
   return base + `<div class="panel" id="vis"><div class="panel-h"><div><h2>Who sees what</h2><span class="muted" style="font-size:.82rem">Tick the sections each role can open. You (founder) always see everything. Today, Team and My settings are open to all.</span></div><button class="btn" data-act="visReset">Reset to default</button></div>
@@ -2100,11 +2102,12 @@ document.addEventListener("change", async e=>{
 Object.assign(ACTS,{ visReset: async()=>{ await saveSettings({navRoles:{}}); log("Section access reset to default"); toast("Reset to default"); render(); } });
 /* ===================== MEMBERS: join link + approvals (founder & team admins) ===================== */
 if(!COLS.includes("joins")){ COLS.push("joins"); S.joins=[]; }
-const isTeamAdmin = () => !!ME && (ME.role==="founder" || (settings().teamAdmins||["indrajit"]).includes(ME.id));
+const isTeamAdmin = () => !!ME && (isAdmin() || (settings().teamAdmins||[]).includes(ME.id));
 (function(){ const i=NAV.findIndex(n=>n.id==="directory"); NAV.splice(i<0?NAV.length:i+1,0,{id:"members", label:"Members", roles:"*"}); })();
 MICON.members='<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>';
 const _navOK0 = navRoleOK;
 navRoleOK = function(n){ if(n.id==="members") return isTeamAdmin(); return _navOK0(n); };
+const canAssign0 = canAssign;
 let JOIN_URL="", joinBusy=false;
 function loadJoinUrl(renew){ if(!window.aajiiApi || joinBusy) return; joinBusy=true;
   window.aajiiApi("joinlink",{method:"POST",body:JSON.stringify({renew:!!renew})}).then(r=>{ JOIN_URL=r.url; joinBusy=false; if(UI.route==="members") render(); }).catch(e=>{ joinBusy=false; toast("Link: "+(e.message||e)); }); }
@@ -2132,13 +2135,20 @@ VIEWS.members = () => {
         <div style="display:flex;gap:8px"><button class="btn" data-act="joinNo" data-id="${esc(j.staffId||j.id)}">Reject</button><button class="btn primary" data-act="joinYes" data-id="${esc(j.staffId||j.id)}">Approve</button></div></div>`).join(""):`<div class="empty">No requests waiting. When someone fills the link, they appear here.</div>`}
       <p class="muted" style="font-size:.78rem;margin:8px 0 0">Check the number is really theirs before approving. Approving saves their number and details to their profile and lets them log in.</p></div>
     <div class="panel"><div class="panel-h"><h2>Team logins</h2></div><div class="tablewrap"><table><thead><tr><th>Name</th><th>WhatsApp</th><th>Role</th><th>Designation</th><th>Status</th><th></th></tr></thead><tbody>
-      ${people.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td class="mono">${esc(s.phone||"—")}</td><td>${esc(ROLES[s.role]||s.role)}</td><td>${esc(s.title||"—")}</td><td>${status(s)}</td><td>${s.role==="founder"&&!isFounder()?"":`<button class="btn sm" data-act="editStaff" data-id="${s.id}">Edit</button>`}</td></tr>`).join("")}
+      ${people.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td class="mono">${esc(s.phone||"—")}</td><td>${esc(ROLES[s.role]||s.role)}</td><td>${esc(s.title||"—")}</td><td>${status(s)}</td><td>${s.role==="founder"&&!isFounder()&&!isAdmin()?"":`<button class="btn sm" data-act="editStaff" data-id="${s.id}">Edit</button>`}</td></tr>`).join("")}
     </tbody></table></div></div>
-    ${isFounder()?`<div class="panel"><div class="panel-h"><div><h2>Who manages members</h2><span class="muted" style="font-size:.82rem">These people see this page: approve joins, edit details and set new passwords. They can't change the founder or other settings.</span></div></div>
-      <div style="display:flex;flex-wrap:wrap;gap:14px">${people.filter(s=>s.role!=="founder").map(s=>`<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" data-tadm="${s.id}" ${(settings().teamAdmins||["indrajit"]).includes(s.id)?"checked":""}> ${esc(s.name)}</label>`).join("")}</div></div>`:""}`;
+    ${isAdmin()?`<div class="panel"><div class="panel-h"><div><h2>Who manages members</h2><span class="muted" style="font-size:.82rem">These people see this page: approve joins, edit details and set new passwords. They can't change the founder or other settings.</span></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px">${people.filter(s=>s.role!=="founder").map(s=>`<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" data-tadm="${s.id}" ${(settings().teamAdmins||[]).includes(s.id)||(settings().osAdmins||["indrajit"]).includes(s.id)?"checked":""} ${(settings().osAdmins||["indrajit"]).includes(s.id)?"disabled title=\"Admins always manage members\"":""}> ${esc(s.name)}</label>`).join("")}</div></div>
+    <div class="panel"><div class="panel-h"><div><h2>Office OS admins</h2><span class="muted" style="font-size:.82rem">Admins get the full system: the Admin page (settings, staff, who sees what, leads setup, GPS) and every section. The founder keeps the business view. Keep at least one admin.</span></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px">${people.map(s=>`<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" data-osadm="${s.id}" ${(settings().osAdmins||["indrajit"]).includes(s.id)?"checked":""}> ${esc(s.name)}</label>`).join("")}</div></div>`:""}`;
 };
+document.addEventListener("change", async e=>{ const oid=e.target.dataset&&e.target.dataset.osadm; if(!oid) return;
+  const list=[...document.querySelectorAll("[data-osadm]")].filter(x=>x.checked).map(x=>x.dataset.osadm);
+  if(!list.length){ e.target.checked=true; toast("Keep at least one admin"); return; }
+  if(!list.includes(ME.id) && !confirm("You are removing yourself as admin. You will lose the Admin page. Continue?")){ e.target.checked=true; return; }
+  await saveSettings({osAdmins:list}); log("Office OS admins: "+list.map(nameOf).join(", ")); toast("Saved"); });
 document.addEventListener("change", async e=>{ const id=e.target.dataset&&e.target.dataset.tadm; if(!id) return;
-  const list=[...document.querySelectorAll("[data-tadm]")].filter(x=>x.checked).map(x=>x.dataset.tadm);
+  const list=[...document.querySelectorAll("[data-tadm]:not([disabled])")].filter(x=>x.checked).map(x=>x.dataset.tadm);
   await saveSettings({teamAdmins:list}); log("Member managers: "+(list.map(nameOf).join(", ")||"founder only")); toast("Saved"); });
 async function joinDecide(id, approve){
   const j=S.joins.find(x=>(x.staffId||x.id)===id); if(!j) return;
@@ -2232,7 +2242,7 @@ VIEWS.attendance = () => {
       <div class="muted">Check in inside the office (within ${o?o.r:150} m). Your phone's location is checked only when you tap the button. Office hours: ${esc(ME.inTime||settings().inTime)}–${esc(ME.outTime||settings().outTime)}.</div>
       ${mine?`<div style="margin-top:6px">${geoBadge(mine)}</div>`:""}</div>
     ${!mine?`<button class="btn primary" data-act="checkIn">📍 Check in</button>`:!mine.outAt?`<button class="btn" data-act="checkOut">📍 Check out</button>`:`<span class="pill good">Day complete</span>`}</div>
-    ${isFounder()&&!o?`<div class="panel banner"><b>Set the office location once.</b> Stand inside the office and tap the button. Until then, check-ins record location but are not checked against the office. <button class="btn primary" data-act="geoSetHere" style="margin-left:8px">Set office location here</button></div>`:""}
+    ${isAdmin()&&!o?`<div class="panel banner"><b>Set the office location once.</b> Stand inside the office and tap the button. Until then, check-ins record location but are not checked against the office. <button class="btn primary" data-act="geoSetHere" style="margin-left:8px">Set office location here</button></div>`:""}
     ${pend.length?`<div class="panel"><div class="panel-h"><h3>Outside check-ins to approve <span class="pill warn">${pend.length}</span></h3></div>
       ${pend.map(a=>`<div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:200px"><b>${esc(nameOf(a.staffId))}</b> <span class="muted">· ${a.date===today?"Today":esc(a.date)} ${hhmm(a.inAt)}${a.outAt?" – "+hhmm(a.outAt):""}</span><div>${geoBadge(a)}</div>${a.outGeo&&a.outGeo!=="ok"?`<div class="muted" style="font-size:.78rem">Check-out: ${a.outDist!=null?GEO.fmt(a.outDist)+" away":"no location"}${a.outReason?" · "+esc(a.outReason):""}${a.outLoc?` <a href="${GEO.map(a.outLoc)}" target="_blank" rel="noopener">map</a>`:""}</div>`:""}</div>
         <div style="display:flex;gap:8px"><button class="btn" data-act="geoNo" data-id="${a.id}">Reject</button><button class="btn primary" data-act="geoOk" data-id="${a.id}">Approve</button></div></div>`).join("")}</div>`:""}
@@ -2240,7 +2250,7 @@ VIEWS.attendance = () => {
 };
 /* Settings → Attendance GPS (founder) */
 const _teamGeo = VIEWS.team;
-VIEWS.team = () => { const base=_teamGeo(); if(!isFounder()) return base; const o=GEO.office(), st=settings();
+VIEWS.team = () => { const base=_teamGeo(); if(!isAdmin()) return base; const o=GEO.office(), st=settings();
   return base + `<div class="panel"><div class="panel-h"><div><h2>Attendance GPS</h2><span class="muted" style="font-size:.82rem">Check-in works within this distance of the office. Outside, staff give a reason and it waits for approval in Attendance.</span></div></div>
     <div class="grid2" style="gap:12px">
       <div class="field"><label for="geo-ll">Office location (latitude, longitude)</label><input id="geo-ll" placeholder="e.g. 26.1494, 91.7866" value="${o?o.lat+", "+o.lng:""}"></div>

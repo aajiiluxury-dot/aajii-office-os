@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0 — Admin role
+- New Office OS admin (default: Indrajeet). Admins get the Admin page (staff, rules, holidays, company details, leads setup, who sees what, GPS), Members, and every section.
+- Founder keeps the business view: Today, Approvals (decides), Leads, Projects, Tasks, Dispatch, Stock, Accounts, Attendance, Reports, Activity log, Team.
+- Admins can never reset the website owner login. Safety net: wp-admin → Settings → Office OS → Office OS admins.
+
 ## 1.9.0 — GPS attendance
 - Check in / check out takes the phone location (only at that moment). Inside 150 m of the office = normal check-in.
 - Outside (or location off): staff pick a reason (At site + which site, Client meeting, Factory, Market, Other); entry waits for approval.

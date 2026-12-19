@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.9.0
+ * Version: 2.0.0
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.9.0' );
+define( 'AAJII_OS_VER', '2.0.0' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -176,7 +176,7 @@ add_filter( 'show_admin_bar', function ( $show ) {
 /* ------------------------------------------------------------------ */
 add_action( 'rest_api_init', function () {
 	$member  = function () { return aajii_os_is_member(); };
-	$founder = function () { return aajii_os_is_member() && aajii_os_is_founder(); };
+	$founder = function () { return aajii_os_is_member() && ( aajii_os_is_founder() || aajii_os_is_os_admin() ); };
 	$tadmin  = function () { return aajii_os_is_member() && aajii_os_is_team_admin(); };
 	register_rest_route( 'aajii/v1', '/me', array( 'methods' => 'GET', 'permission_callback' => $member, 'callback' => 'aajii_os_rest_me' ) );
 	register_rest_route( 'aajii/v1', '/sync', array( 'methods' => 'GET', 'permission_callback' => $member, 'callback' => 'aajii_os_rest_sync' ) );
@@ -199,7 +199,7 @@ add_filter( 'rest_post_dispatch', function ( $res, $server, $req ) {
 
 /** Can the logged-in person see a section? Same rule as the app: Settings → Who sees what, else the default. */
 function aajii_os_can_see( $section ) {
-	if ( aajii_os_is_founder() ) { return true; }
+	if ( aajii_os_is_founder() || aajii_os_is_os_admin() ) { return true; }
 	$staff = aajii_os_get( 'staff', (string) aajii_os_staff_id() );
 	$role  = is_array( $staff ) ? ( $staff['role'] ?? '' ) : '';
 	$set   = aajii_os_get( 'settings', 'main' );
@@ -209,9 +209,16 @@ function aajii_os_can_see( $section ) {
 	return in_array( $role, $allowed, true );
 }
 
+/** OS admins run the system (Admin page: settings, staff, access, leads setup, GPS). Default: Indrajeet. Set in Admin or wp-admin → Settings → Office OS. */
+function aajii_os_admin_ids() {
+	$set = aajii_os_get( 'settings', 'main' );
+	return is_array( $set ) && ! empty( $set['osAdmins'] ) && is_array( $set['osAdmins'] ) ? $set['osAdmins'] : array( 'indrajit' );
+}
+function aajii_os_is_os_admin() { return in_array( (string) aajii_os_staff_id(), aajii_os_admin_ids(), true ); }
+
 /** Team admins manage members (approve joins, edit staff, reset passwords). Founder always; plus Settings → teamAdmins (default Indrajeet). */
 function aajii_os_is_team_admin() {
-	if ( aajii_os_is_founder() ) { return true; }
+	if ( aajii_os_is_founder() || aajii_os_is_os_admin() ) { return true; }
 	$set    = aajii_os_get( 'settings', 'main' );
 	$admins = is_array( $set ) && isset( $set['teamAdmins'] ) && is_array( $set['teamAdmins'] ) ? $set['teamAdmins'] : array( 'indrajit' );
 	return in_array( (string) aajii_os_staff_id(), $admins, true );
@@ -241,7 +248,7 @@ function aajii_os_valid_key( $s ) { return is_string( $s ) && preg_match( '/^[A-
 
 function aajii_os_rest_write( WP_REST_Request $r ) {
 	$ops     = (array) $r->get_param( 'ops' );
-	$founder = aajii_os_is_founder();
+	$founder = aajii_os_is_founder() || aajii_os_is_os_admin(); // full write access: founder (owner) and OS admins
 	$me      = aajii_os_staff_id();
 	$locked  = array( 'staff', 'settings' );
 	$done    = 0;
@@ -436,7 +443,7 @@ function aajii_os_pick_owner( $brand ) {
 
 /** Who may reassign leads: founder + Marketing (or the roles set in settings.assignRoles). */
 function aajii_os_can_assign() {
-	if ( aajii_os_is_founder() ) { return true; }
+	if ( aajii_os_is_founder() || aajii_os_is_os_admin() ) { return true; }
 	$staff = aajii_os_get( 'staff', (string) aajii_os_staff_id() );
 	$set   = aajii_os_get( 'settings', 'main' );
 	$roles = is_array( $set ) && ! empty( $set['assignRoles'] ) && is_array( $set['assignRoles'] ) ? $set['assignRoles'] : array( 'founder', 'marketing' );
@@ -848,6 +855,13 @@ function aajii_os_admin_page() {
 		$msg = $l ? ( version_compare( $l['version'], AAJII_OS_VER, '>' ) ? 'Update ' . $l['version'] . ' is available. Go to Plugins → Update now.' : 'You have the latest version (' . AAJII_OS_VER . ').' ) : 'Could not read updates: ' . ( get_transient( 'aajii_os_upd_error' ) ?: 'check the repository name.' );
 		wp_update_plugins();
 	}
+	if ( isset( $_POST['aajii_os_admins_save'] ) && check_admin_referer( 'aajii_os_settings' ) ) {
+		$ids = array_values( array_filter( array_map( 'sanitize_key', (array) wp_unslash( $_POST['os_admins'] ?? array() ) ) ) );
+		$set = aajii_os_get( 'settings', 'main' ); $set = is_array( $set ) ? $set : array();
+		$set['osAdmins'] = $ids ? $ids : array( 'indrajit' );
+		aajii_os_put( 'settings', 'main', $set );
+		$msg = 'Office OS admins saved.';
+	}
 	if ( isset( $_POST['aajii_os_backup_now'] ) && check_admin_referer( 'aajii_os_settings' ) ) { $msg = aajii_os_backup_to_disk( 'manual' ) ? 'Safety copy saved on the server.' : 'Could not save the safety copy.'; }
 	if ( isset( $_POST['aajii_os_newkey'] ) && check_admin_referer( 'aajii_os_settings' ) ) { delete_option( 'aajii_os_lead_key' ); aajii_os_lead_key(); $msg = 'New key made. Update the Apps Script and any webhooks.'; }
 	$next = wp_next_scheduled( 'aajii_os_daily_report' );
@@ -856,6 +870,14 @@ function aajii_os_admin_page() {
 		<h1>AAJII Office OS</h1>
 		<?php if ( $msg ) : ?><div class="notice notice-success"><p><?php echo esc_html( $msg ); ?></p></div><?php endif; ?>
 		<p><a class="button button-primary" href="<?php echo esc_url( home_url( '/' . AAJII_OS_SLUG . '/' ) ); ?>" target="_blank">Open the Office OS</a></p>
+		<h2>Office OS admins</h2>
+		<form method="post"><?php wp_nonce_field( 'aajii_os_settings' ); ?>
+			<p>Admins open the <b>Admin</b> page inside the Office OS (settings, staff, who sees what, leads setup, GPS). Safety net: you can always change this here.</p>
+			<p><?php $adm = aajii_os_admin_ids(); foreach ( aajii_os_all( 'staff' ) as $st ) { if ( ( $st['active'] ?? true ) === false ) { continue; } ?>
+				<label style="display:inline-block;margin:0 16px 6px 0"><input type="checkbox" name="os_admins[]" value="<?php echo esc_attr( $st['id'] ); ?>" <?php checked( in_array( $st['id'], $adm, true ) ); ?>> <?php echo esc_html( $st['name'] ?? $st['id'] ); ?></label>
+			<?php } ?></p>
+			<p><button class="button button-primary" name="aajii_os_admins_save" value="1">Save admins</button></p>
+		</form>
 		<h2>Staff logins</h2>
 		<p>Easiest: open the Office OS → <b>Settings → Staff → Edit</b> a person → enter their WhatsApp number and a temporary password → Save. Their login is created automatically; they log in at <code><?php echo esc_html( wp_login_url() ); ?></code> with their 10-digit number as username.</p>
 		<p>Reset a password: <b>Users</b> → click the person (username = their number) → <b>Set New Password</b>.</p>
