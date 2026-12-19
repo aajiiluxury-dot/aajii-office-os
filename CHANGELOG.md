@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.1
+- Undo check-in / Undo check-out on the Attendance page (same day) for mistakes; then check in/out again. Every undo is in the Activity log; undone check-outs show "Corrected" to heads.
+
 ## 2.0.0 — Admin role
 - New Office OS admin (default: Indrajeet). Admins get the Admin page (staff, rules, holidays, company details, leads setup, who sees what, GPS), Members, and every section.
 - Founder keeps the business view: Today, Approvals (decides), Leads, Projects, Tasks, Dispatch, Stock, Accounts, Attendance, Reports, Activity log, Team.

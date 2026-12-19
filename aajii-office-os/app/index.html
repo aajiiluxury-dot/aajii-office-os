@@ -2228,6 +2228,15 @@ Object.assign(ACTS,{
     await Data.upd("attendance",id,patch);
     log(`${ME.name} checked out${g.geo!=="ok"?` outside office (${g.dist!=null?GEO.fmt(g.dist):"no location"}${g.reason?" · "+g.reason:""})`:""}`, g.geo!=="ok"?"warn":"");
     toast("Checked out"); render(); },
+  undoIn: async ()=>{ const id=ME.id+"_"+dayKey(); const a=S.attendance.find(x=>x.id===id); if(!a) return;
+    if(!confirm(`Remove today's check-in (${hhmm(a.inAt)})? You can then check in again.`)) return;
+    await Data.del("attendance",id);
+    log(`${ME.name} undid check-in of ${hhmm(a.inAt)} (mistake)`,"warn"); toast("Check-in removed. Check in again when ready."); render(); },
+  undoOut: async ()=>{ const id=ME.id+"_"+dayKey(); const a=S.attendance.find(x=>x.id===id); if(!a||!a.outAt) return;
+    if(!confirm(`Remove today's check-out (${hhmm(a.outAt)})? You can check out again later.`)) return;
+    const patch={outAt:null,outLoc:null,outDist:null,outGeo:null,outReason:"",fixes:(a.fixes||0)+1};
+    if(a.geo==="pending" && a.where==="Office") patch.geo="ok";
+    await Data.upd("attendance",id,patch); log(`${ME.name} undid check-out of ${hhmm(a.outAt)} (mistake)`,"warn"); toast("Check-out removed"); render(); },
   geoOk: async id=>{ await Data.upd("attendance",id,{geo:"approved",geoBy:ME.id}); const a=S.attendance.find(x=>x.id===id); log(`Outside check-in approved for ${nameOf(a&&a.staffId)}`); toast("Approved"); },
   geoNo: async id=>{ if(!confirm("Reject this check-in? The day will count as absent.")) return; await Data.upd("attendance",id,{geo:"rejected",geoBy:ME.id}); const a=S.attendance.find(x=>x.id===id); log(`Outside check-in rejected for ${nameOf(a&&a.staffId)}`,"warn"); toast("Rejected"); },
   geoSetHere: async ()=>{ try{ const l=await GEO.get(); if(l.acc>60 && !confirm(`Location accuracy is ${l.acc} m (not very exact). Save anyway? Better: go near a window or outside the door and try again.`)) return;
@@ -2237,11 +2246,11 @@ VIEWS.attendance = () => {
   const today=dayKey(); const mine=S.attendance.find(a=>a.id===ME.id+"_"+today); const o=GEO.office();
   const people=isHead()?activeStaff():[ME];
   const pend=isHead()?S.attendance.filter(a=>["pending","noloc"].includes(a.geo)).sort((a,b)=>(b.inAt||0)-(a.inAt||0)):[];
-  const rows=people.map(s=>{ const a=S.attendance.find(x=>x.id===s.id+"_"+today); return `<tr><td>${esc(s.name)}</td><td class="num">${esc(s.inTime||settings().inTime)}</td><td class="num">${a?hhmm(a.inAt):"—"}</td><td class="num">${a&&a.outAt?hhmm(a.outAt):"—"}</td><td>${a?(a.late?`<span class="pill warn">Late</span>`:`<span class="pill good">On time</span>`):`<span class="pill bad">Not in</span>`}</td><td>${a?geoBadge(a):""}</td></tr>`; }).join("");
+  const rows=people.map(s=>{ const a=S.attendance.find(x=>x.id===s.id+"_"+today); return `<tr><td>${esc(s.name)}</td><td class="num">${esc(s.inTime||settings().inTime)}</td><td class="num">${a?hhmm(a.inAt):"—"}</td><td class="num">${a&&a.outAt?hhmm(a.outAt):"—"}</td><td>${a?(a.late?`<span class="pill warn">Late</span>`:`<span class="pill good">On time</span>`):`<span class="pill bad">Not in</span>`}</td><td>${a?geoBadge(a):""}${a&&a.fixes?` <span class="pill" title="Check-in/out was undone and redone">Corrected ×${a.fixes}</span>`:""}</td></tr>`; }).join("");
   return `<div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>${mine?(mine.outAt?"Checked out at "+hhmm(mine.outAt):"Checked in at "+hhmm(mine.inAt)):"Not checked in yet"}</h2>
       <div class="muted">Check in inside the office (within ${o?o.r:150} m). Your phone's location is checked only when you tap the button. Office hours: ${esc(ME.inTime||settings().inTime)}–${esc(ME.outTime||settings().outTime)}.</div>
       ${mine?`<div style="margin-top:6px">${geoBadge(mine)}</div>`:""}</div>
-    ${!mine?`<button class="btn primary" data-act="checkIn">📍 Check in</button>`:!mine.outAt?`<button class="btn" data-act="checkOut">📍 Check out</button>`:`<span class="pill good">Day complete</span>`}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${!mine?`<button class="btn primary" data-act="checkIn">📍 Check in</button>`:!mine.outAt?`<button class="btn" data-act="undoIn" title="Checked in by mistake? Remove it and check in again">↺ Undo check-in</button><button class="btn primary" data-act="checkOut">📍 Check out</button>`:`<span class="pill good">Day complete</span><button class="btn" data-act="undoOut" title="Checked out by mistake? Remove the check-out">↺ Undo check-out</button>`}</div></div>
     ${isAdmin()&&!o?`<div class="panel banner"><b>Set the office location once.</b> Stand inside the office and tap the button. Until then, check-ins record location but are not checked against the office. <button class="btn primary" data-act="geoSetHere" style="margin-left:8px">Set office location here</button></div>`:""}
     ${pend.length?`<div class="panel"><div class="panel-h"><h3>Outside check-ins to approve <span class="pill warn">${pend.length}</span></h3></div>
       ${pend.map(a=>`<div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:200px"><b>${esc(nameOf(a.staffId))}</b> <span class="muted">· ${a.date===today?"Today":esc(a.date)} ${hhmm(a.inAt)}${a.outAt?" – "+hhmm(a.outAt):""}</span><div>${geoBadge(a)}</div>${a.outGeo&&a.outGeo!=="ok"?`<div class="muted" style="font-size:.78rem">Check-out: ${a.outDist!=null?GEO.fmt(a.outDist)+" away":"no location"}${a.outReason?" · "+esc(a.outReason):""}${a.outLoc?` <a href="${GEO.map(a.outLoc)}" target="_blank" rel="noopener">map</a>`:""}</div>`:""}</div>
