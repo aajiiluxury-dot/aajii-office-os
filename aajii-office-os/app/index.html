@@ -387,10 +387,27 @@ td{border-bottom:1px solid rgba(191,206,196,.55)}
 .tinfo{display:flex;flex-direction:column;gap:2px;font-size:.84rem;margin-top:4px}
 .tinfo a{color:var(--muted);overflow-wrap:anywhere}
 .tact{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}
-.tact .btn{text-decoration:none;min-height:40px}
+.tact .btn{text-decoration:none;min-height:40px;gap:6px}
 .vis td,.vis th{padding:8px 6px}
 @media (max-width:700px){.tgrid{grid-template-columns:1fr 1fr;gap:14px}.tcard{padding:16px 10px}.tav{width:56px;height:56px;font-size:1.3rem}.tact .btn{flex:1;justify-content:center;padding:8px 6px}}
 @media (max-width:420px){.tgrid{grid-template-columns:1fr}}
+
+/* Team: compact list on phones */
+@media (max-width:700px){
+  .tgrid{grid-template-columns:1fr!important;gap:10px}
+  .tcard{display:grid;grid-template-columns:46px 1fr auto;grid-template-areas:"av name act" "av title act" "av info act";column-gap:12px;row-gap:1px;align-items:center;text-align:left;padding:10px 12px;border-radius:16px}
+  .tcard:hover{transform:none}
+  .tav{grid-area:av;width:46px;height:46px;font-size:1.05rem;margin:0;box-shadow:0 4px 10px rgba(12,62,53,.25),0 0 0 2px #F3F9F5,0 0 0 3px rgba(255,209,112,.85)}
+  .tname{grid-area:name;font-size:.95rem;line-height:1.2}
+  .ttitle{grid-area:title;font-size:.92rem;line-height:1.2}
+  .tdept,.tbrands{display:none}
+  .tinfo{grid-area:info;margin:0;font-size:.76rem;color:var(--muted)}
+  .tinfo a{display:none}
+  .tact{grid-area:act;margin:0;gap:8px;flex-wrap:nowrap}
+  .tact .btn{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;justify-content:center;flex:none}
+  .tact .tl{display:none}
+  .tsearch .panel-h{gap:8px}
+}
 
 /* ===================== Soft UI refinement — v1.6.2 (cleaner shadows, depth) ===================== */
 :root{--bg:#E8F1EB;--surface:#EDF5F0;
@@ -2022,6 +2039,10 @@ const canLeads = () => navRoleOK({id:"leads",roles:NAV_DEF.leads});
 MICON.directory='<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/>';
 
 let dirQ="";
+const TI={
+  call:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
+  wa:'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3z"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'};
 const DEPT_ORDER=["Management","Operations","Marketing & Sales","Sales","Marketing","Design","Site execution","Site","Accounts","Factory"];
 const initials = n => String(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
 const phone10 = p => String(p||"").replace(/\D/g,"").slice(-10);
@@ -2038,7 +2059,7 @@ VIEWS.directory = () => {
       <div class="tdept">${esc(s.dept||ROLES[s.role]||"")}</div>
       <div class="tbrands">${(s.brands||[]).map(b=>`<span class="pill">${b==="GHARBANOW"?"GharBanow":b}</span>`).join("")}</div>
       <div class="tinfo">${p?`<span class="mono">+91 ${p.slice(0,5)} ${p.slice(5)}</span>`:`<span class="muted">No number yet</span>`}${s.email?`<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>`:""}</div>
-      <div class="tact">${p?`<a class="btn" href="tel:+91${p}">Call</a><a class="btn primary" href="https://wa.me/91${p}" target="_blank" rel="noopener">WhatsApp</a>`:""}${isFounder()?`<button class="btn" data-act="editStaff" data-id="${s.id}">Edit</button>`:""}</div>
+      <div class="tact">${p?`<a class="btn" href="tel:+91${p}" aria-label="Call ${esc(s.name)}">${TI.call}<span class="tl">Call</span></a><a class="btn primary" href="https://wa.me/91${p}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(s.name)}">${TI.wa}<span class="tl">WhatsApp</span></a>`:""}${isFounder()?`<button class="btn" data-act="editStaff" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">${TI.edit}<span class="tl">Edit</span></button>`:""}</div>
     </article>`; };
   return `<div class="panel tsearch"><div class="panel-h" style="margin:0"><div><h2>Our team</h2><span class="muted" style="font-size:.82rem">${activeStaff().length} people · AAJII &amp; GharBanow</span></div>
       <input id="dir-q" type="search" placeholder="Search name, designation, number…" value="${esc(dirQ)}" style="max-width:320px" aria-label="Search team"></div></div>

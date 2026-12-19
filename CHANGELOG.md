@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.3
+- Team page on phones is now a compact list: small photo circle, name, designation, number, round Call / WhatsApp buttons (about 3x shorter).
+
 ## 1.6.2 — cleaner soft look
 - Lighter, emerald-tinted shadows instead of grey; soft gradient cards and background glow.
 - Coloured top strip on number cards (green ok, red alert), gold gradient buttons, glowing gold active menu item.
