@@ -84,6 +84,7 @@ function aajii_os_rest_joindecide( WP_REST_Request $r ) {
 	$staff = is_array( $staff ) ? $staff : array();
 	$staff['phone']  = $join['phone'];
 	$staff['wpUser'] = $uid;
+	$staff['uid']    = 'wp' . $uid;
 	foreach ( array( 'title', 'email', 'address', 'emergencyName', 'emergencyPhone', 'dob' ) as $k ) { if ( ! empty( $join[ $k ] ) ) { $staff[ $k ] = $join[ $k ]; } }
 	aajii_os_put( 'staff', $sid, $staff );
 	aajii_os_remove( 'joins', $sid );

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.1
+- Fix: people approved through the join link could not get a new password from Edit (form looked for the wrong login field).
+
 ## 1.8.0 — staff join link + approval
 - New invite link (Members page): staff pick their name, add WhatsApp number, set a password, fill designation, email, DOB, address, emergency contact.
 - Requests wait in Members → Waiting for approval; Approve saves the details and turns on the login; Reject removes it.
