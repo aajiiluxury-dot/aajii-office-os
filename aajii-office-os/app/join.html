@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Join AAJII Office OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--em:#0C3E35;--gold:#FFD170;--bg:#E8F1EB;--ink:#1A1F1D;--muted:#5B6E66;--bad:#A3261E;--good:#1E7A4C}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Outfit,system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,#104B40 0,#0C3E35 260px,var(--bg) 260px);display:flex;flex-direction:column;align-items:center;padding:28px 16px 40px}
+.logo{width:132px;margin:4px 0 6px}
+.sub{color:#D7E7DE;font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;margin-bottom:22px}
+.card{width:100%;max-width:460px;background:linear-gradient(150deg,#F3F9F5,#E6F0EA);border:1px solid rgba(255,255,255,.8);border-radius:22px;padding:24px 20px;box-shadow:10px 12px 28px rgba(12,62,53,.14),-8px -8px 22px rgba(255,255,255,.6)}
+h1{font-family:"Cormorant Garamond",serif;font-style:italic;color:var(--em);font-size:1.9rem;margin:0 0 4px}
+p.lead{color:var(--muted);margin:0 0 18px;font-size:.92rem;line-height:1.45}
+.step{font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--em);font-weight:600;margin:20px 0 10px;display:flex;align-items:center;gap:8px}
+.step b{width:22px;height:22px;border-radius:50%;background:var(--em);color:var(--gold);display:grid;place-items:center;font-size:.72rem}
+label{display:block;font-size:.8rem;font-weight:500;margin:12px 0 5px;color:#33423C}
+label small{color:var(--muted);font-weight:400}
+input,select{width:100%;font:inherit;font-size:16px;padding:12px 13px;border-radius:12px;border:1px solid transparent;background:#E3EDE7;box-shadow:inset 3px 3px 8px rgba(12,62,53,.11),inset -3px -3px 8px rgba(255,255,255,.95);color:var(--ink);min-height:46px}
+input:focus,select:focus{outline:none;border-color:rgba(12,62,53,.35)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pw{position:relative}.pw button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--em);font:inherit;font-size:.8rem;font-weight:600;padding:8px;cursor:pointer}
+.btn{width:100%;margin-top:22px;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:600;font-size:1rem;color:var(--em);cursor:pointer;background:linear-gradient(150deg,#FFE3A1,#FFD170 45%,#EDB94B);box-shadow:5px 7px 16px rgba(201,150,40,.32),-4px -4px 12px rgba(255,255,255,.9)}
+.btn:disabled{opacity:.6;cursor:wait}
+.err{background:#FBE9E6;color:var(--bad);border-radius:12px;padding:10px 12px;font-size:.88rem;margin-top:14px}
+.ok{text-align:center;padding:10px 0}.ok .tick{width:64px;height:64px;border-radius:50%;margin:0 auto 12px;background:var(--em);color:var(--gold);display:grid;place-items:center;font-size:2rem}
+.note{font-size:.78rem;color:var(--muted);margin-top:14px;line-height:1.45}
+a{color:var(--em);font-weight:600}
+@media (max-width:400px){.row{grid-template-columns:1fr}}
+</style></head><body>
+<img class="logo" id="logo" alt="AAJII"><div class="sub">Office OS · Join</div>
+<main class="card" id="card"><p class="lead">Loading…</p></main>
+<script>/*CFG*/
+const $=s=>document.querySelector(s), card=$("#card"); $("#logo").src=JOIN.logo;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(method, body){ const r=await fetch(JOIN.rest+(method==="GET"?"?c="+encodeURIComponent(JOIN.code):""),{method,headers:{"Content-Type":"application/json"},body:body?JSON.stringify({...body,c:JOIN.code}):undefined}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.message||"Something went wrong"); return j; }
+function fail(msg){ card.innerHTML=`<h1>Link problem</h1><p class="lead">${esc(msg)}</p>`; }
+api("GET").then(({staff})=>{
+  if(!staff.length){ card.innerHTML=`<h1>All set</h1><p class="lead">Everyone on the team already has a login or a request waiting. If your name is missing, ask the office.</p><a href="${esc(JOIN.login)}">Go to login →</a>`; return; }
+  card.innerHTML=`<h1>Set up your login</h1><p class="lead">Pick your name, add your WhatsApp number and choose a password. The office approves you, then you can log in.</p>
+  <form id="f" novalidate>
+    <div class="step"><b>1</b> Your account</div>
+    <label for="sid">Your name</label><select id="sid" required><option value="">Choose your name…</option>${staff.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}${s.dept?" — "+esc(s.dept):""}</option>`).join("")}</select>
+    <label for="ph">WhatsApp number <small>(this is your login)</small></label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="10-digit number" maxlength="14" required>
+    <label for="pw">Choose a password <small>(at least 6 characters)</small></label><div class="pw"><input id="pw" type="password" autocomplete="new-password" required><button type="button" data-t="pw">Show</button></div>
+    <label for="pw2">Type the password again</label><div class="pw"><input id="pw2" type="password" autocomplete="new-password" required><button type="button" data-t="pw2">Show</button></div>
+    <div class="step"><b>2</b> Your details</div>
+    <label for="ti">Designation</label><input id="ti" placeholder="e.g. Sales Executive">
+    <div class="row"><div><label for="em">Email <small>(optional)</small></label><input id="em" type="email" autocomplete="email"></div><div><label for="dob">Date of birth <small>(optional)</small></label><input id="dob" type="date"></div></div>
+    <label for="ad">Home address / area</label><input id="ad" placeholder="e.g. Beltola, Guwahati">
+    <div class="row"><div><label for="en">Emergency contact name</label><input id="en" placeholder="e.g. Father"></div><div><label for="ep">Emergency contact number</label><input id="ep" inputmode="numeric" maxlength="14"></div></div>
+    <div id="msg"></div>
+    <button class="btn" id="go">Send for approval</button>
+    <p class="note">Your password is private: it is stored locked and nobody in the office can read it. If you forget it, the office can set a new one for you.</p>
+  </form>`;
+  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{ const i=$("#"+b.dataset.t); i.type=i.type==="password"?"text":"password"; b.textContent=i.type==="password"?"Show":"Hide"; });
+  $("#f").onsubmit=async e=>{ e.preventDefault(); const m=$("#msg"); m.innerHTML="";
+    const say=t=>{ m.innerHTML=`<div class="err" role="alert">${esc(t)}</div>`; };
+    const ph=$("#ph").value.replace(/\D/g,"").slice(-10);
+    if(!$("#sid").value) return say("Choose your name.");
+    if(!/^[6-9]\d{9}$/.test(ph)) return say("Enter your 10-digit WhatsApp number.");
+    if($("#pw").value.length<6) return say("Password must be at least 6 characters.");
+    if($("#pw").value!==$("#pw2").value) return say("The two passwords don't match.");
+    const go=$("#go"); go.disabled=true; go.textContent="Sending…";
+    try{ const r=await api("POST",{staffId:$("#sid").value,phone:ph,password:$("#pw").value,title:$("#ti").value,email:$("#em").value,dob:$("#dob").value,address:$("#ad").value,emergencyName:$("#en").value,emergencyPhone:$("#ep").value});
+      card.innerHTML=`<div class="ok"><div class="tick">✓</div><h1>Sent, ${esc((r.name||"").split(" ")[0])}!</h1><p class="lead">The office will approve you soon. After that, log in with <b>${esc(ph)}</b> and your password.</p><a href="${esc(JOIN.login)}">Go to login →</a></div>`;
+    }catch(err){ say(err.message); go.disabled=false; go.textContent="Send for approval"; }
+  };
+}).catch(err=>fail(err.message));
+</script></body></html>

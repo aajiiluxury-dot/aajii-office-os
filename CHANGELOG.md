@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0 — staff join link + approval
+- New invite link (Members page): staff pick their name, add WhatsApp number, set a password, fill designation, email, DOB, address, emergency contact.
+- Requests wait in Members → Waiting for approval; Approve saves the details and turns on the login; Reject removes it.
+- Waiting people can't log in ("Waiting for approval" message).
+- Members page for the founder and member managers (default Indrajeet): invite link, approvals, team logins, Edit / set new password.
+- Member managers can edit staff and set passwords, but never the founder or other settings.
+- Passwords are stored hashed only (nobody can read them); a forgotten password is replaced via Edit.
+
 ## 1.7.1
 - Name corrected to Indrajeet Thakur (updates the live staff record automatically, once).
 

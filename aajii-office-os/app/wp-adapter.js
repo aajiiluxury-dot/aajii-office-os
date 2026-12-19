@@ -70,6 +70,7 @@ window.FB_MODE = true;
   };
 
   window.aajiiApi = api;
+  window.aajiiSyncNow = () => sync().catch(() => {});
   // logout + small parts of the Firebase API the app calls
   const logout = () => { location.href = W.logout; return new Promise(() => {}); };
   window.firebase = { auth: () => ({ signOut: logout }) };

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 1.7.1
+ * Version: 1.8.0
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,10 +11,11 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '1.7.1' );
+define( 'AAJII_OS_VER', '1.8.0' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
+require_once AAJII_OS_DIR . 'join.php';
 
 /* ------------------------------------------------------------------ */
 /*  Storage: one table of JSON documents (collection + id)             */
@@ -38,6 +39,7 @@ function aajii_os_install() {
 ) $cs;" );
 
 	add_role( 'aajii_staff', 'Office Staff', array( 'read' => true, 'aajii_office' => true ) );
+	add_role( 'aajii_pending', 'Office Staff (waiting for approval)', array() );
 	$admin = get_role( 'administrator' );
 	if ( $admin ) { $admin->add_cap( 'aajii_office' ); }
 
@@ -133,6 +135,7 @@ add_filter( 'query_vars', function ( $v ) { $v[] = 'aajii_office'; return $v; } 
 add_action( 'template_redirect', function () {
 	if ( ! get_query_var( 'aajii_office' ) ) { return; }
 	nocache_headers();
+	if ( isset( $_GET['join'] ) ) { aajii_os_join_page( sanitize_text_field( wp_unslash( $_GET['join'] ) ) ); exit; } // phpcs:ignore WordPress.Security.NonceVerification
 	if ( ! is_user_logged_in() ) { wp_safe_redirect( wp_login_url( home_url( '/' . AAJII_OS_SLUG . '/' ) ) ); exit; }
 	if ( ! current_user_can( 'aajii_office' ) ) { wp_die( 'Your account does not have access to the Office OS. Ask the founder.', 'Office OS', array( 'response' => 403 ) ); }
 
@@ -174,13 +177,17 @@ add_filter( 'show_admin_bar', function ( $show ) {
 add_action( 'rest_api_init', function () {
 	$member  = function () { return aajii_os_is_member(); };
 	$founder = function () { return aajii_os_is_member() && aajii_os_is_founder(); };
+	$tadmin  = function () { return aajii_os_is_member() && aajii_os_is_team_admin(); };
 	register_rest_route( 'aajii/v1', '/me', array( 'methods' => 'GET', 'permission_callback' => $member, 'callback' => 'aajii_os_rest_me' ) );
 	register_rest_route( 'aajii/v1', '/sync', array( 'methods' => 'GET', 'permission_callback' => $member, 'callback' => 'aajii_os_rest_sync' ) );
 	register_rest_route( 'aajii/v1', '/write', array( 'methods' => 'POST', 'permission_callback' => $member, 'callback' => 'aajii_os_rest_write' ) );
-	register_rest_route( 'aajii/v1', '/user', array( 'methods' => 'POST', 'permission_callback' => $founder, 'callback' => 'aajii_os_rest_user' ) );
+	register_rest_route( 'aajii/v1', '/user', array( 'methods' => 'POST', 'permission_callback' => $tadmin, 'callback' => 'aajii_os_rest_user' ) );
 	register_rest_route( 'aajii/v1', '/leadsetup', array( 'methods' => 'GET', 'permission_callback' => $founder, 'callback' => function ( WP_REST_Request $r ) { return array( 'url' => add_query_arg( 'key', aajii_os_lead_key(), aajii_os_lead_url() ), 'script' => aajii_os_apps_script( strtoupper( (string) $r->get_param( 'brand' ) ) ) ); } ) );
-	register_rest_route( 'aajii/v1', '/reset', array( 'methods' => 'POST', 'permission_callback' => $founder, 'callback' => 'aajii_os_rest_reset' ) );
-	register_rest_route( 'aajii/v1', '/link', array( 'methods' => 'POST', 'permission_callback' => $founder, 'callback' => 'aajii_os_rest_link' ) );
+	register_rest_route( 'aajii/v1', '/reset', array( 'methods' => 'POST', 'permission_callback' => $tadmin, 'callback' => 'aajii_os_rest_reset' ) );
+	register_rest_route( 'aajii/v1', '/link', array( 'methods' => 'POST', 'permission_callback' => $tadmin, 'callback' => 'aajii_os_rest_link' ) );
+	register_rest_route( 'aajii/v1', '/join', array( 'methods' => array( 'GET', 'POST' ), 'permission_callback' => '__return_true', 'callback' => 'aajii_os_rest_join' ) );
+	register_rest_route( 'aajii/v1', '/joindecide', array( 'methods' => 'POST', 'permission_callback' => $tadmin, 'callback' => 'aajii_os_rest_joindecide' ) );
+	register_rest_route( 'aajii/v1', '/joinlink', array( 'methods' => 'POST', 'permission_callback' => $tadmin, 'callback' => function ( WP_REST_Request $r ) { if ( $r->get_param( 'renew' ) ) { delete_option( 'aajii_os_join_code' ); } return array( 'url' => aajii_os_join_url() ); } ) );
 	register_rest_route( 'aajii/v1', '/password', array( 'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => 'aajii_os_rest_password' ) );
 	// Incoming leads from Google Sheet (Meta / Google ads), Google Ads lead form webhook, website forms. Protected by a secret key.
 	register_rest_route( 'aajii/v1', '/lead', array( 'methods' => array( 'POST', 'GET' ), 'permission_callback' => '__return_true', 'callback' => 'aajii_os_rest_lead' ) );
@@ -202,6 +209,14 @@ function aajii_os_can_see( $section ) {
 	return in_array( $role, $allowed, true );
 }
 
+/** Team admins manage members (approve joins, edit staff, reset passwords). Founder always; plus Settings → teamAdmins (default Indrajeet). */
+function aajii_os_is_team_admin() {
+	if ( aajii_os_is_founder() ) { return true; }
+	$set    = aajii_os_get( 'settings', 'main' );
+	$admins = is_array( $set ) && isset( $set['teamAdmins'] ) && is_array( $set['teamAdmins'] ) ? $set['teamAdmins'] : array( 'indrajit' );
+	return in_array( (string) aajii_os_staff_id(), $admins, true );
+}
+
 function aajii_os_rest_me() {
 	return array( 'staffId' => aajii_os_staff_id(), 'founder' => aajii_os_is_founder(), 'now' => aajii_os_ms() );
 }
@@ -213,7 +228,9 @@ function aajii_os_rest_sync( WP_REST_Request $r ) {
 	$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT col, id, data, updated, deleted FROM ' . aajii_os_table() . ' WHERE updated > %d ORDER BY updated ASC', $since ), ARRAY_A );
 	$docs  = array();
 	$leads = aajii_os_can_see( 'leads' );
+	$tadm  = aajii_os_is_team_admin();
 	foreach ( (array) $rows as $row ) {
+		if ( 'joins' === $row['col'] && ! $tadm ) { continue; }
 		if ( 'leads' === $row['col'] && ! $leads ) { continue; } // leads only for the roles allowed in Settings → Who sees what
 		$docs[] = array( 'c' => $row['col'], 'id' => $row['id'], 'u' => (int) $row['updated'], 'x' => (int) $row['deleted'], 'd' => $row['deleted'] ? null : json_decode( $row['data'] ) );
 	}
@@ -236,7 +253,11 @@ function aajii_os_rest_write( WP_REST_Request $r ) {
 		if ( ! aajii_os_valid_key( $col ) || ! aajii_os_valid_key( $id ) || ! in_array( $kind, array( 'set', 'update', 'delete' ), true ) ) {
 			return new WP_Error( 'bad_op', 'Invalid write', array( 'status' => 400 ) );
 		}
-		if ( in_array( $col, $locked, true ) && ! $founder ) {
+		if ( 'joins' === $col ) { return new WP_Error( 'forbidden', 'Use Approve / Reject', array( 'status' => 403 ) ); }
+		if ( 'staff' === $col && ! $founder && aajii_os_is_team_admin() ) {
+			$cur = aajii_os_get( 'staff', $id );
+			if ( ( is_array( $cur ) && ( $cur['role'] ?? '' ) === 'founder' ) || ( $data['role'] ?? '' ) === 'founder' || 'delete' === $kind ) { return new WP_Error( 'forbidden', 'Only the founder can change this', array( 'status' => 403 ) ); }
+		} elseif ( in_array( $col, $locked, true ) && ! $founder ) {
 			// A team member may change only their own message language.
 			$own_lang = ( 'staff' === $col && 'update' === $kind && $id === $me && array_keys( $data ) === array( 'lang' ) );
 			if ( ! $own_lang ) { return new WP_Error( 'forbidden', 'Only the founder can change this', array( 'status' => 403 ) ); }
@@ -297,6 +318,7 @@ function aajii_os_sync_login( $uid, $phone10 ) {
 function aajii_os_rest_reset( WP_REST_Request $r ) {
 	$uid = (int) preg_replace( '/\D/', '', (string) $r->get_param( 'uid' ) );
 	if ( ! $uid || ! get_userdata( $uid ) ) { return new WP_Error( 'bad', 'This person has no login yet', array( 'status' => 404 ) ); }
+	if ( ! aajii_os_is_founder() && user_can( $uid, 'manage_options' ) ) { return new WP_Error( 'forbidden', 'Only the founder can change this login', array( 'status' => 403 ) ); }
 	$phone = aajii_os_phone10( $r->get_param( 'phone' ) );
 	$res   = aajii_os_sync_login( $uid, $phone );
 	if ( is_wp_error( $res ) ) { return $res; }
@@ -308,6 +330,14 @@ function aajii_os_rest_reset( WP_REST_Request $r ) {
 	}
 	return array( 'ok' => true, 'username' => get_userdata( $uid )->user_login );
 }
+
+// People who used the join link can't log in until a team admin approves them.
+add_filter( 'wp_authenticate_user', function ( $user ) {
+	if ( $user instanceof WP_User && in_array( 'aajii_pending', (array) $user->roles, true ) ) {
+		return new WP_Error( 'aajii_pending', '<strong>Waiting for approval.</strong> Your details were sent. You can log in once the office approves you.' );
+	}
+	return $user;
+} );
 
 // Staff can log in with the number saved in the Office OS even if their username is different.
 add_filter( 'authenticate', function ( $user, $username, $password ) {
