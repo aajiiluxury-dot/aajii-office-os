@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 2.2.2
+ * Version: 2.2.3
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '2.2.2' );
+define( 'AAJII_OS_VER', '2.2.3' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -274,7 +274,6 @@ function aajii_os_rest_write( WP_REST_Request $r ) {
 			if ( ! $own_lang ) { return new WP_Error( 'forbidden', 'Only the founder can change this', array( 'status' => 403 ) ); }
 		}
 		if ( 'leads' === $col && ! aajii_os_can_see( 'leads' ) ) { return new WP_Error( 'forbidden', 'Leads are only for Sales and Marketing', array( 'status' => 403 ) ); }
-		if ( 'leads' === $col && 'delete' === $kind && ! aajii_os_can_assign() ) { return new WP_Error( 'forbidden', 'Only Marketing can delete leads', array( 'status' => 403 ) ); }
 		if ( 'leads' === $col && 'update' === $kind && array_key_exists( 'ownerId', $data ) && ! aajii_os_can_assign() ) {
 			$cur = aajii_os_get( 'leads', $id );
 			if ( ! is_array( $cur ) || (string) ( $cur['ownerId'] ?? '' ) !== (string) $data['ownerId'] ) { return new WP_Error( 'forbidden', 'Only Marketing can reassign leads', array( 'status' => 403 ) ); }
