@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 2.2.3
+ * Version: 2.3.0
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '2.2.3' );
+define( 'AAJII_OS_VER', '2.3.0' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -135,6 +135,7 @@ add_filter( 'query_vars', function ( $v ) { $v[] = 'aajii_office'; return $v; } 
 add_action( 'template_redirect', function () {
 	if ( ! get_query_var( 'aajii_office' ) ) { return; }
 	nocache_headers();
+	if ( isset( $_GET['file'] ) ) { aajii_os_serve_file( (string) wp_unslash( $_GET['file'] ) ); exit; } // phpcs:ignore WordPress.Security.NonceVerification
 	if ( isset( $_GET['join'] ) ) { aajii_os_join_page( sanitize_text_field( wp_unslash( $_GET['join'] ) ) ); exit; } // phpcs:ignore WordPress.Security.NonceVerification
 	if ( ! is_user_logged_in() ) { wp_safe_redirect( wp_login_url( home_url( '/' . AAJII_OS_SLUG . '/' ) ) ); exit; }
 	if ( ! current_user_can( 'aajii_office' ) ) { wp_die( 'Your account does not have access to the Office OS. Ask the founder.', 'Office OS', array( 'response' => 403 ) ); }
@@ -189,6 +190,9 @@ add_action( 'rest_api_init', function () {
 	register_rest_route( 'aajii/v1', '/joindecide', array( 'methods' => 'POST', 'permission_callback' => $tadmin, 'callback' => 'aajii_os_rest_joindecide' ) );
 	register_rest_route( 'aajii/v1', '/joinlink', array( 'methods' => 'POST', 'permission_callback' => $tadmin, 'callback' => function ( WP_REST_Request $r ) { if ( $r->get_param( 'renew' ) ) { delete_option( 'aajii_os_join_code' ); } return array( 'url' => aajii_os_join_url() ); } ) );
 	register_rest_route( 'aajii/v1', '/founderlogin', array( 'methods' => array( 'GET', 'POST' ), 'permission_callback' => function () { return aajii_os_is_member() && aajii_os_is_founder(); }, 'callback' => 'aajii_os_rest_founderlogin' ) );
+	$member = function () { return aajii_os_is_member(); };
+	register_rest_route( 'aajii/v1', '/upload', array( 'methods' => 'POST', 'permission_callback' => $member, 'callback' => 'aajii_os_rest_upload' ) );
+	register_rest_route( 'aajii/v1', '/filedel', array( 'methods' => 'POST', 'permission_callback' => $member, 'callback' => 'aajii_os_rest_filedel' ) );
 	register_rest_route( 'aajii/v1', '/password', array( 'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => 'aajii_os_rest_password' ) );
 	// Incoming leads from Google Sheet (Meta / Google ads), Google Ads lead form webhook, website forms. Protected by a secret key.
 	register_rest_route( 'aajii/v1', '/lead', array( 'methods' => array( 'POST', 'GET' ), 'permission_callback' => '__return_true', 'callback' => 'aajii_os_rest_lead' ) );
@@ -955,4 +959,65 @@ function aajii_os_admin_page() {
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><?php wp_nonce_field( 'aajii_os_backup' ); ?><input type="hidden" name="action" value="aajii_os_backup"><button class="button">Download backup (.json)</button></form>
 	</div>
 	<?php
+}
+
+/* ------------------------------------------------------------------ */
+/*  Files uploaded from the computer / phone (private, members only)   */
+/* ------------------------------------------------------------------ */
+function aajii_os_files_dir() {
+	$u   = wp_upload_dir();
+	$dir = trailingslashit( $u['basedir'] ) . 'aajii-os-files';
+	if ( ! is_dir( $dir ) ) { wp_mkdir_p( $dir ); }
+	if ( ! file_exists( $dir . '/.htaccess' ) ) { file_put_contents( $dir . '/.htaccess', "Require all denied\nDeny from all\n" ); } // phpcs:ignore
+	if ( ! file_exists( $dir . '/index.php' ) ) { file_put_contents( $dir . '/index.php', "<?php // Silence\n" ); } // phpcs:ignore
+	return $dir;
+}
+function aajii_os_file_ok_ext( $name ) {
+	$ext = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
+	$ok  = array( 'pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'gif', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx', 'txt', 'dwg', 'dxf', 'skp', 'zip', 'rar', '7z', 'mp4', 'mov', 'mp3', 'm4a' );
+	return in_array( $ext, $ok, true ) ? $ext : '';
+}
+function aajii_os_rest_upload( WP_REST_Request $r ) {
+	$f = $r->get_file_params()['file'] ?? null;
+	if ( ! $f || ! empty( $f['error'] ) || ! is_uploaded_file( $f['tmp_name'] ) ) {
+		$max = size_format( wp_max_upload_size() );
+		return new WP_Error( 'upload', 'Upload did not arrive. Files must be under ' . $max . '.', array( 'status' => 400 ) );
+	}
+	$ext = aajii_os_file_ok_ext( $f['name'] );
+	if ( ! $ext ) { return new WP_Error( 'type', 'This file type is not allowed. Use PDF, photos, Word/Excel/PowerPoint, DWG/SKP, ZIP or video.', array( 'status' => 400 ) ); }
+	$sub = gmdate( 'Y' );
+	$dir = aajii_os_files_dir() . '/' . $sub;
+	if ( ! is_dir( $dir ) ) { wp_mkdir_p( $dir ); }
+	$tok  = strtolower( wp_generate_password( 24, false ) );
+	$dest = $dir . '/' . $tok . '.' . $ext;
+	if ( ! move_uploaded_file( $f['tmp_name'], $dest ) ) { return new WP_Error( 'save', 'Could not save the file on the server', array( 'status' => 500 ) ); }
+	return array( 'token' => $sub . '/' . $tok . '.' . $ext, 'name' => sanitize_file_name( $f['name'] ), 'size' => (int) $f['size'], 'url' => add_query_arg( 'file', $sub . '/' . $tok . '.' . $ext, home_url( '/' . AAJII_OS_SLUG . '/' ) ) );
+}
+function aajii_os_file_path( $token ) {
+	if ( ! preg_match( '#^(\d{4})/([a-z0-9]{24})\.([a-z0-9]{2,4})$#', $token, $m ) || ! aajii_os_file_ok_ext( 'x.' . $m[3] ) ) { return ''; }
+	$p = aajii_os_files_dir() . '/' . $m[1] . '/' . $m[2] . '.' . $m[3];
+	return file_exists( $p ) ? $p : '';
+}
+function aajii_os_rest_filedel( WP_REST_Request $r ) {
+	$p = aajii_os_file_path( (string) $r->get_param( 'token' ) );
+	if ( $p ) { wp_delete_file( $p ); }
+	return array( 'ok' => true );
+}
+function aajii_os_serve_file( $token ) {
+	if ( ! aajii_os_is_member() ) { auth_redirect(); exit; }
+	$p = aajii_os_file_path( $token );
+	if ( ! $p ) { status_header( 404 ); echo 'File not found.'; exit; }
+	$name = '';
+	foreach ( aajii_os_all( 'files' ) as $fd ) { if ( ( $fd['fileToken'] ?? '' ) === $token ) { $name = $fd['fileName'] ?? ''; break; } }
+	$ext    = strtolower( pathinfo( $p, PATHINFO_EXTENSION ) );
+	$mime   = wp_check_filetype( $p )['type'] ?: 'application/octet-stream';
+	$inline = in_array( $ext, array( 'pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'mov', 'mp3', 'm4a', 'txt' ), true );
+	$name   = $name ? $name : basename( $p );
+	nocache_headers();
+	header( 'Content-Type: ' . $mime );
+	header( 'Content-Length: ' . filesize( $p ) );
+	header( 'X-Content-Type-Options: nosniff' );
+	header( 'Content-Disposition: ' . ( $inline ? 'inline' : 'attachment' ) . '; filename="' . str_replace( '"', '', $name ) . '"' );
+	readfile( $p ); // phpcs:ignore
+	exit;
 }

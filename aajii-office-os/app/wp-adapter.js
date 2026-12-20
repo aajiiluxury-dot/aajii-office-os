@@ -70,6 +70,14 @@ window.FB_MODE = true;
   };
 
   window.aajiiApi = api;
+  window.aajiiUpload = (file, onProgress) => new Promise((res, rej) => {
+    const fd = new FormData(); fd.append("file", file, file.name);
+    const x = new XMLHttpRequest(); x.open("POST", W.rest + "upload"); x.setRequestHeader("X-WP-Nonce", W.nonce); x.withCredentials = true;
+    x.upload.onprogress = e => { if (e.lengthComputable && onProgress) onProgress(Math.round(e.loaded / e.total * 100)); };
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (_) {} if (x.status >= 200 && x.status < 300) res(j); else rej(new Error(j.message || ("Upload failed (" + x.status + ")"))); };
+    x.onerror = () => rej(new Error("Upload failed — check the internet"));
+    x.send(fd);
+  });
   window.aajiiSyncNow = () => sync().catch(() => {});
   // logout + small parts of the Firebase API the app calls
   const logout = () => { location.href = W.logout; return new Promise(() => {}); };

@@ -1676,27 +1676,50 @@ VIEWS.files = () => {
   return `<div class="panel"><div class="panel-h"><div class="filters" style="align-items:center"><select id="fil-job" style="width:auto" aria-label="Project">${jobOpts(FIL.job,"All projects")}</select>
       <button class="chip" data-act="filType" data-id="" aria-pressed="${!FIL.type}">All</button>${FILE_TYPES.map(t=>`<button class="chip" data-act="filType" data-id="${t}" aria-pressed="${FIL.type===t}">${t}</button>`).join("")}</div>
       <button class="btn primary" data-act="newFile">+ Add file</button></div>
-    <div class="list">${list.length?list.map(f=>`<div class="row"><span class="pill acc">${esc(f.type)}</span><div class="grow"><div class="t">${esc(f.title)}</div><div class="s">${f.jobId?esc(jobLabel(f.jobId))+" · ":""}${esc(nameOf(f.by))} · ${dShort(f.at)}${f.note?" · "+esc(f.note):""}</div></div>
-      <a class="btn sm" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">Open</a>${(isHead()||f.by===ME.id)?`<button class="btn sm danger" data-act="delFile" data-id="${f.id}" aria-label="Delete ${esc(f.title)}">×</button>`:""}</div>`).join(""):`<div class="empty"><b>No files yet.</b>Put drawings, renders, quotations and site photos in Google Drive, set sharing to "Anyone with the link can view", then paste the link here against the project. Everyone finds the latest file in one place.</div>`}</div></div>`;
+    <div class="list">${list.length?list.map(f=>`<div class="row"><span class="pill acc">${esc(f.type)}</span><div class="grow"><div class="t">${esc(f.title)}</div><div class="s">${f.jobId?esc(jobLabel(f.jobId))+" · ":""}${esc(nameOf(f.by))} · ${dShort(f.at)}${f.fileToken?` · ${esc((f.fileName||"").split(".").pop().toUpperCase())}${f.size?" · "+(f.size/1048576).toFixed(1)+" MB":""}`:" · link"}${f.note?" · "+esc(f.note):""}</div></div>
+      <a class="btn sm" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">Open</a>${(isHead()||f.by===ME.id)?`<button class="btn sm danger" data-act="delFile" data-id="${f.id}" aria-label="Delete ${esc(f.title)}">×</button>`:""}</div>`).join(""):`<div class="empty"><b>No files yet.</b>Tap + Add file to upload drawings, renders, quotations and site photos straight from your computer or phone, or paste a Google Drive link. Only logged-in team members can open them.</div>`}</div></div>`;
 };
 function fileForm(){
+  const canUp=!!window.aajiiUpload;
   openModal("Add file", `<form class="form" id="filf">
     ${brandField()}
     <div class="field"><label for="fl-type">Type</label><select id="fl-type">${opts(FILE_TYPES,"Drawing")}</select></div>
-    <div class="field full"><label for="fl-title">Title</label><input id="fl-title" required placeholder="Kitchen elevation R2 · final"></div>
     <div class="field"><label for="fl-job">Project</label><select id="fl-job">${jobOpts(FIL.job)}</select></div>
-    <div class="field"><label for="fl-url">Link (Google Drive, OneDrive, Dropbox)</label><input id="fl-url" type="url" required placeholder="https://drive.google.com/..."></div>
+    ${canUp?`<div class="field full"><div class="brandswitch" role="group" aria-label="How to add" style="display:inline-flex"><button type="button" data-fm="up" aria-pressed="true">Upload from computer / phone</button><button type="button" data-fm="link" aria-pressed="false">Paste a link</button></div></div>`:""}
+    <div class="field full" id="fl-upw" ${canUp?"":"hidden"}><label for="fl-file">Choose files (you can pick several)</label><input id="fl-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.gif,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.dwg,.dxf,.skp,.zip,.rar,.7z,.mp4,.mov,.mp3,.m4a">
+      <div id="fl-drop" style="margin-top:8px;border:2px dashed rgba(12,62,53,.25);border-radius:14px;padding:16px;text-align:center;color:var(--muted);font-size:.86rem">…or drag files here</div>
+      <div id="fl-prog" class="muted" style="font-size:.82rem;margin-top:6px"></div></div>
+    <div class="field full" id="fl-linkw" ${canUp?"hidden":""}><label for="fl-url">Link (Google Drive, OneDrive, Dropbox)</label><input id="fl-url" type="url" placeholder="https://drive.google.com/..."></div>
+    <div class="field full"><label for="fl-title">Title <span class="muted">(optional for uploads — file name is used)</span></label><input id="fl-title" placeholder="Kitchen elevation R2 · final"></div>
     <div class="field full"><label for="fl-note">Note</label><input id="fl-note" placeholder="Approved by client on 2 Nov"></div>
-    <div class="actions full"><button type="button" class="btn" id="cancel">Cancel</button><button class="btn primary">Save</button></div></form>`, ()=>{
+    <div class="actions full"><button type="button" class="btn" id="cancel">Cancel</button><button class="btn primary" id="fl-save">Save</button></div></form>`, ()=>{
+      let mode=canUp?"up":"link", picked=[];
       $("#cancel").onclick=closeModal;
-      $("#filf").onsubmit=async e=>{ e.preventDefault(); const url=$("#fl-url").value.trim(); if(!/^https?:\/\//i.test(url)){ toast("Paste a full link starting with https://"); return; }
-        const v={brand:$("#f-brand").value,type:$("#fl-type").value,title:$("#fl-title").value.trim(),jobId:$("#fl-job").value,url,note:$("#fl-note").value.trim(),by:ME.id,at:now()};
-        await Data.add("files",v); log(`File added: ${v.type} · ${v.title}${v.jobId?" · "+jobLabel(v.jobId):""}`,"",v.brand); closeModal(); toast("File added"); };
+      document.querySelectorAll("[data-fm]").forEach(b=>b.onclick=()=>{ mode=b.dataset.fm; document.querySelectorAll("[data-fm]").forEach(x=>x.setAttribute("aria-pressed",x===b)); $("#fl-upw").hidden=mode!=="up"; $("#fl-linkw").hidden=mode!=="link"; });
+      const showPicked=()=>{ $("#fl-prog").textContent=picked.length?picked.map(f=>`${f.name} (${(f.size/1048576).toFixed(1)} MB)`).join(" · "):""; };
+      if($("#fl-file")) $("#fl-file").onchange=e=>{ picked=[...e.target.files]; showPicked(); };
+      const dz=$("#fl-drop"); if(dz){ ["dragover","dragenter"].forEach(ev=>dz.addEventListener(ev,e=>{ e.preventDefault(); dz.style.background="rgba(255,209,112,.18)"; }));
+        dz.addEventListener("dragleave",()=>dz.style.background=""); dz.addEventListener("drop",e=>{ e.preventDefault(); dz.style.background=""; picked=[...e.dataTransfer.files]; showPicked(); }); }
+      $("#filf").onsubmit=async e=>{ e.preventDefault();
+        const base={brand:$("#f-brand").value,type:$("#fl-type").value,jobId:$("#fl-job").value,note:$("#fl-note").value.trim(),by:ME.id};
+        const title=$("#fl-title").value.trim();
+        if(mode==="link"){ const url=$("#fl-url").value.trim(); if(!/^https?:\/\//i.test(url)){ toast("Paste a full link starting with https://"); return; } if(!title){ toast("Add a title"); return; }
+          const v={...base,title,url,at:now()}; await Data.add("files",v); log(`File added: ${v.type} · ${v.title}`,"",v.brand); closeModal(); toast("File added"); return; }
+        if(!picked.length){ toast("Choose a file first"); return; }
+        const btn=$("#fl-save"); btn.disabled=true; let done=0;
+        for(const f of picked){
+          try{ const r=await window.aajiiUpload(f, pc=>{ $("#fl-prog").textContent=`Uploading ${f.name} · ${pc}% (${done+1} of ${picked.length})`; });
+            const nm=f.name.replace(/\.[^.]+$/,"");
+            await Data.add("files",{...base,title:picked.length===1&&title?title:(title?title+" · "+nm:nm),url:r.url,fileToken:r.token,fileName:r.name,size:r.size,at:now()}); done++;
+          }catch(err){ toast(`${f.name}: ${err.message}`); }
+        }
+        btn.disabled=false; if(done){ log(`File${done>1?"s":""} uploaded: ${done} · ${base.type}`,"",base.brand); closeModal(); toast(done===picked.length?`${done} file${done>1?"s":""} uploaded`:`${done} of ${picked.length} uploaded`); }
+      };
     });
 }
 document.addEventListener("change", e=>{ if(e.target.id==="fil-job"){ FIL.job=e.target.value; render(); } });
 Object.assign(ACTS,{ newFile: fileForm, filType: k=>{ FIL.type=k||""; render(); },
-  delFile: async id=>{ const f=S.files.find(x=>x.id===id); if(!confirm("Remove this file link?")) return; await Data.del("files",id); log(`File removed: ${f.title}`,"bad",f.brand); toast("Removed"); } });
+  delFile: async id=>{ const f=S.files.find(x=>x.id===id); if(!confirm(f.fileToken?"Delete this file?":"Remove this file link?")) return; if(f.fileToken&&window.aajiiApi) await window.aajiiApi("filedel",{method:"POST",body:JSON.stringify({token:f.fileToken})}).catch(()=>{}); await Data.del("files",id); log(`File removed: ${f.title}`,"bad",f.brand); toast("Removed"); } });
 
 /* ---------- GUIDE (what to say) ---------- */
 const GUIDE_CATS = ["First call","Follow-up","Site visit / meeting","Price objection","Other objections","WhatsApp messages","Handover & review","Internal rules"];

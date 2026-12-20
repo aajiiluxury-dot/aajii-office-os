@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.0 — upload files
+- Files → Add file: Upload from computer / phone (pick several or drag and drop, with progress) or Paste a link.
+- Uploaded files are private: stored in a locked folder, opened only through the Office OS by logged-in team members (logged-out = login page).
+- Allowed: PDF, photos, Word/Excel/PowerPoint, CSV, DWG/DXF/SKP, ZIP/RAR/7z, MP4/MOV, audio. Deleting the entry deletes the file.
+
 ## 2.2.3
 - Sales can delete leads too (everyone who sees Leads).
 
