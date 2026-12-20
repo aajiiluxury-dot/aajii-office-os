@@ -1880,7 +1880,7 @@ function stageSelect(l){ return `<select class="lp-stagesel" data-lead="${l.id}"
 function nextStepHTML(l){
   const txt=(NEXT_STEP[l.stage]||"").replace("BRAND", l.brand==="GHARBANOW"?"GharBanow":"AAJII");
   const fu = l.nextFollowUp && !["Won","Lost"].includes(l.stage) ? `<div class="s" style="color:${l.nextFollowUp<=now()?"var(--bad)":"var(--muted)"}">Follow-up ${dtShort(l.nextFollowUp)}</div>` : "";
-  const adv = l.stage==="Lost" ? "" : `<button class="lp-adv" data-act="leadAdvance" data-id="${l.id}">${l.stage==="Won"?(l.jobId?"Open project":"Create project"):"Advance"} →</button>`;
+  const adv = (l.stage==="Lost" ? "" : `<button class="lp-adv" data-act="leadAdvance" data-id="${l.id}">${l.stage==="Won"?(l.jobId?"Open project":"Create project"):"Advance"} →</button>`) + (canAssign()?` <button class="lp-adv" data-act="leadDel" data-id="${l.id}" title="Delete lead" aria-label="Delete lead ${esc(l.name||"")}" style="color:var(--bad)">🗑</button>`:"");
   return `<div class="lp-next">${esc(txt)}</div>${fu}${adv}`;
 }
 function srcBadge(l){ const p=platformOf(l); const cls=p==="Facebook"?"fb":p==="Instagram"?"ig":p==="Google"?"gg":"ot"; return `<span class="lp-src ${cls}">${esc(p)}</span>`; }
@@ -2410,6 +2410,16 @@ VIEWS.dashboard = () => {
       ${absent.length?`<div class="muted" style="font-size:.82rem;margin-top:10px">Not in: ${absent.map(s=>esc(s.name.split(" ")[0])).join(", ")}</div>`:""}</section>
   </div>`;
 };
+
+/* ===================== DELETE LEAD (one confirm) ===================== */
+Object.assign(ACTS,{
+  leadDel: async id=>{ const l=S.leads.find(x=>x.id===id); if(!l) return;
+    if(!canAssign()){ toast("Only Marketing can delete leads"); return; }
+    if(!confirm(`Delete lead "${l.name||l.phone||"(no name)"}"? This cannot be undone.`)) return;
+    try{ await Data.del("leads",id); log(`Lead deleted: ${l.name||l.phone} (${l.source||""})`,"bad",l.brand); if(modalOpen) closeModal(); toast("Lead deleted"); render(); }
+    catch(e){ toast(e.message||"Could not delete"); } },
+  openLead: id=>{ openLead(id); if(!canAssign()) return; const m=document.querySelector("#modal-slot .modal"); if(m && !m.querySelector("[data-act=leadDel]")) m.insertAdjacentHTML("beforeend",`<div style="display:flex;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid rgba(12,62,53,.08)"><button class="btn danger" data-act="leadDel" data-id="${id}">🗑 Delete lead</button></div>`); }
+});
 /* ===================== demo seed (local mode only) ===================== */
 function seedLocal(){
   if(store.get("aos_staff")) return;

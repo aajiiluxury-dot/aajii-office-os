@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2.2
+- Delete lead: trash button on each lead row and Delete lead inside the lead, one confirmation. Founder, admin and Marketing only (blocked on the server for others). Logged in Activity log.
+
 ## 2.2.1
 - My tasks on everyone's home page (founder too), with quick Add a task for myself + optional due date. Tasks given by others also show there.
 
