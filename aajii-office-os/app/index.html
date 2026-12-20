@@ -797,7 +797,7 @@ VIEWS.dashboard = () => {
   <div class="grid2">
     <section class="panel"><div class="panel-h"><h2>Needs action now</h2>${isHead()?`<button class="btn sm primary" data-act="newTask">+ Task</button>`:""}</div>
       <div class="list">${alertRows.length?alertRows.join(""):`<div class="empty"><b>Nothing is stuck.</b>Uncalled leads, overdue tasks, delayed projects and approvals show up here.</div>`}</div></section>
-    ${`<section class="panel"><div class="panel-h"><h2>My tasks</h2></div><div class="list">${myOpen.length?myOpen.map(taskRow).join(""):`<div class="empty">No open tasks. New tasks from the founder or your head appear here.</div>`}</div></section>`}
+    ${myTasksPanel()}
   </div>`;
 };
 
@@ -981,6 +981,19 @@ function openJob(id){
 }
 
 /* ---------- TASKS ---------- */
+function myTasksPanel(){
+  const mine=S.tasks.filter(t=>t.assignee===ME.id && t.status!=="done").sort((a,b)=>(a.due||9e15)-(b.due||9e15));
+  const doneToday=S.tasks.filter(t=>t.assignee===ME.id && t.status==="done" && t.doneAt && dayKey(t.doneAt)===dayKey()).length;
+  return `<section class="panel"><div class="panel-h"><h2>My tasks</h2><span class="muted" style="font-size:.8rem">${mine.length} open${doneToday?` · ${doneToday} done today`:""}</span></div>
+    <form id="mtq" style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap"><input id="mtq-t" placeholder="Add a task for myself…" aria-label="New task" style="flex:1;min-width:180px" maxlength="200"><input id="mtq-d" type="date" aria-label="Due date" style="width:auto"><button class="btn primary">Add</button></form>
+    <div class="list">${mine.length?mine.slice(0,12).map(taskRow).join(""):`<div class="empty">No open tasks. Add your own above; tasks given to you also appear here.</div>`}</div>
+    ${mine.length>12?`<a href="#tasks" class="muted" style="font-size:.8rem">All ${mine.length} tasks →</a>`:""}</section>`;
+}
+document.addEventListener("submit", async e=>{ if(e.target.id!=="mtq") return; e.preventDefault();
+  const title=$("#mtq-t").value.trim(); if(!title){ toast("Type the task"); return; }
+  const d=$("#mtq-d").value; const due=d?new Date(d+"T19:00").getTime():null;
+  await Data.add("tasks",{brand:BRAND_CUR(),title,assignee:ME.id,by:ME.id,due,status:"open",createdAt:now(),personal:true});
+  toast("Task added"); render(); });
 function taskRow(t){
   const late=taskLate(t), job=S.jobs.find(j=>j.id===t.jobId);
   const st = t.status==="done" ? (late?`<span class="pill warn">Done late</span>`:`<span class="pill good">Done on time</span>`) : late?`<span class="pill bad">Overdue</span>`:`<span class="pill">Open</span>`;
@@ -2388,7 +2401,7 @@ VIEWS.dashboard = () => {
       ${openL.length?pipe:`<div class="empty">No open leads yet.</div>`}
       <div class="muted" style="font-size:.8rem;margin-top:8px">${openL.length} open · ${live.filter(l=>l.stage==="Won"&&monthKey(l.createdAt)===mk).length} won · ${live.filter(l=>l.stage==="Lost"&&monthKey(l.createdAt)===mk).length} lost (this month's leads)</div></section>
   </div>
-  ${ADS.panel(mk)}
+  <div class="grid2">${myTasksPanel()}${ADS.panel(mk)}</div>
   <div class="grid2">
     <section class="panel"><div class="panel-h"><h2>Projects</h2><a href="#jobs" class="muted" style="font-size:.8rem">All projects →</a></div>
       ${active.length?`<div class="kv" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${byStage.map(([s,n])=>`<div><span class="label">${esc(s)}</span><b style="font-size:1.3rem">${n}</b></div>`).join("")}</div><div class="muted" style="font-size:.8rem;margin-top:10px">${active.length} running · ${delayed.length} behind plan</div>`:`<div class="empty">No running projects.</div>`}</section>

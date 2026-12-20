@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2.1
+- My tasks on everyone's home page (founder too), with quick Add a task for myself + optional due date. Tasks given by others also show there.
+
 ## 2.2.0 — Ads
 - Founder home: Money in replaced by Ads this month (leads per platform + spend). New Ads panel: Meta, Google, ChatGPT — leads, meetings+, won, spend, cost per lead.
 - New Ads page (founder + marketing): this month and last 3 months. Marketing types monthly spend per platform and brand (Update spend).
