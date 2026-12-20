@@ -522,7 +522,11 @@ const Data = {
   async upd(c, id, v){ if(DB) return DB.collection(c).doc(id).update(v); const o=local.load(c); o[id]={...(o[id]||{}),...v}; local.emit(c); },
   async del(c, id){ if(DB) return DB.collection(c).doc(id).delete(); delete local.load(c)[id]; local.emit(c); },
 };
-async function log(text, kind="info", brand){ try{ await Data.add("activity",{at:now(),who:ME?ME.name:"System",whoId:ME?ME.id:"",brand:brand||BRAND_CUR(),text,kind}); }catch(e){} }
+const ROUTINE_LOG = [/ checked in at office/, /\bchecked out$/, / logged (in|out)$/, / changed (PIN|password)$/, / called .+?: /, /wrote today's plan/, /submitted evening report/, / finished: /, /^Done: /,
+  /^(?!Job |Franchise ).+ moved to (?!Won\b)/, / tagged /, /^New lead /, /^(Hot|Warm) lead .+ given to /, /^Repeat enquiry/, /^File (added|removed)/, /^Schedule(d| changed)/, /^Site update /,
+  /^Task for /, /^Deleted task/, /asked to join the Office OS/, /stage due date set/, /^Guide script/, /^Team report PDF/, /^Skill rating/, /^Stock (in|out)/];
+const isBigLog = t => !ROUTINE_LOG.some(r=>r.test(String(t||"")));
+async function log(text, kind="info", brand){ if(!isBigLog(text)) return; try{ await Data.add("activity",{at:now(),who:ME?ME.name:"System",whoId:ME?ME.id:"",brand:brand||BRAND_CUR(),text,kind}); }catch(e){} }
 
 /* ===================== session ===================== */
 let ME = null;
@@ -793,8 +797,7 @@ VIEWS.dashboard = () => {
   <div class="grid2">
     <section class="panel"><div class="panel-h"><h2>Needs action now</h2>${isHead()?`<button class="btn sm primary" data-act="newTask">+ Task</button>`:""}</div>
       <div class="list">${alertRows.length?alertRows.join(""):`<div class="empty"><b>Nothing is stuck.</b>Uncalled leads, overdue tasks, delayed projects and approvals show up here.</div>`}</div></section>
-    ${isHead() ? `<section class="panel feed"><div class="panel-h"><h2>Live activity</h2><a href="#activity" class="btn sm">Full log</a></div><div class="list">${feedHTML}</div></section>`
-      : `<section class="panel"><div class="panel-h"><h2>My tasks</h2></div><div class="list">${myOpen.length?myOpen.map(taskRow).join(""):`<div class="empty">No open tasks. New tasks from the founder or your head appear here.</div>`}</div></section>`}
+    ${`<section class="panel"><div class="panel-h"><h2>My tasks</h2></div><div class="list">${myOpen.length?myOpen.map(taskRow).join(""):`<div class="empty">No open tasks. New tasks from the founder or your head appear here.</div>`}</div></section>`}
   </div>`;
 };
 
@@ -1109,8 +1112,8 @@ document.addEventListener("change", async e=>{ const s=e.target.closest("[data-s
 
 /* ---------- ACTIVITY ---------- */
 VIEWS.activity = () => {
-  const feed=S.activity.filter(inBrand).sort((a,b)=>b.at-a.at).slice(0,300);
-  return `<div class="panel feed"><div class="panel-h"><h2>Everything that happened</h2><span class="muted">${feed.length} most recent</span></div><div class="list">${feed.length?feed.map(a=>`<div class="row"><time style="min-width:92px">${dtShort(a.at)}</time><span class="dot ${a.kind||""}"></span><div class="grow"><div class="t" style="font-weight:500">${esc(a.text)}</div><div class="s">${esc(a.who)} · ${esc(a.brand||"")}</div></div></div>`).join(""):`<div class="empty">The log fills as the team works.</div>`}</div></div>`;
+  const feed=S.activity.filter(inBrand).filter(a=>isBigLog(a.text)).sort((a,b)=>b.at-a.at).slice(0,300);
+  return `<div class="panel feed"><div class="panel-h"><div><h2>Important actions</h2><span class="muted" style="font-size:.82rem">Money, approvals, projects, dispatch, won/lost leads, reassignments, team changes and outside check-ins. Routine check-ins, calls and logins are not logged.</span></div><span class="muted">${feed.length} most recent</span></div><div class="list">${feed.length?feed.map(a=>`<div class="row"><time style="min-width:92px">${dtShort(a.at)}</time><span class="dot ${a.kind||""}"></span><div class="grow"><div class="t" style="font-weight:500">${esc(a.text)}</div><div class="s">${esc(a.who)} · ${esc(a.brand||"")}</div></div></div>`).join(""):`<div class="empty">The log fills as the team works.</div>`}</div></div>`;
 };
 
 /* ---------- TEAM & SETTINGS ---------- */
@@ -2288,8 +2291,73 @@ VIEWS.me = () => { const base=_meFL(); if(!isFounder()||!window.FB_MODE) return 
   return base + `<div class="panel" id="flp"><div class="panel-h"><h3>Founder login</h3></div>${box}</div>`; };
 document.addEventListener("submit", async e=>{ if(e.target.id!=="flf") return; e.preventDefault();
   const a=$("#fl-pw").value, b=$("#fl-pw2").value; if(a.length<8){ toast("Use at least 8 characters"); return; } if(a!==b){ toast("The two passwords don't match"); return; }
-  try{ const r=await window.aajiiApi("founderlogin",{method:"POST",body:JSON.stringify({password:a})}); FL=null; toast(r.updated?"Founder password changed":`Founder login ready: ${r.phone}`); log(r.updated?"Founder changed the founder login password":"Founder login created (separate from website admin)"); render(); }
+  try{ const r=await window.aajiiApi("founderlogin",{method:"POST",body:JSON.stringify({password:a})}); FL=null; toast(r.updated?"Founder password changed":`Founder login ready: ${r.phone}`); if(r.updated) log("Founder changed the founder login password"); render(); }
   catch(err){ toast(err.message||String(err)); } });
+/* ===================== FOUNDER HOME (business view) ===================== */
+const _dashAll = VIEWS.dashboard;
+VIEWS.dashboard = () => {
+  if(!isFounder()) return _dashAll();
+  const mk=monthKey(), today=dayKey();
+  const leads=S.leads.filter(inBrand), jobs=S.jobs.filter(inBrand), tasks=S.tasks.filter(inBrand), acc=(S.accounts||[]).filter(inBrand);
+  const live=leads.filter(l=>!l.imported);
+  const mLeads=live.filter(l=>monthKey(l.createdAt)===mk), tLeads=live.filter(l=>dayKey(l.createdAt)===today);
+  const sla=mLeads.filter(l=>l.slaStart<=now()), fast=sla.filter(l=>l.firstCallAt && l.firstCallAt-l.slaStart<=SLA());
+  const rate=sla.length?Math.round(fast.length/sla.length*100):null;
+  const missed=leads.filter(l=>!l.firstCallAt && !l.imported && !["Won","Lost"].includes(l.stage) && now()-l.slaStart>SLA());
+  const won=jobs.filter(j=>monthKey(j.createdAt)===mk), wonVal=won.reduce((s,j)=>s+Number(j.value||0),0);
+  const mAcc=acc.filter(a=>String(a.date||"").startsWith(mk));
+  const mIn=mAcc.filter(a=>a.type==="in").reduce((s,a)=>s+Number(a.amount||0),0), mOut=mAcc.filter(a=>a.type==="out").reduce((s,a)=>s+Number(a.amount||0),0);
+  const dues=jobs.flatMap(j=>(j.payments||[]).filter(p=>!p.received && p.due && p.due<=today).map(p=>({...p,job:j}))), dueAmt=dues.reduce((s,p)=>s+Number(p.amount||0),0);
+  const active=jobs.filter(j=>j.stage<JOB_STAGES.length-1), delayed=active.filter(jobDelayed);
+  const pend=S.approvals.filter(a=>inBrand(a)&&a.status==="pending");
+  const outPend=S.attendance.filter(a=>a.date===today && ["pending","noloc"].includes(a.geo));
+  const stuck=S.dispatches.filter(d=>inBrand(d)&&d.status==="dispatched"&&now()-d.at>24*3600e3);
+  const short=S.dispatches.filter(d=>inBrand(d)&&d.status==="short"&&now()-(d.receivedAt||0)<3*864e5);
+  const overdue=tasks.filter(t=>t.status!=="done" && taskLate(t));
+  const staff=activeStaff().filter(s=>s.role!=="founder"), todayAtt=S.attendance.filter(a=>a.date===today && a.geo!=="rejected");
+  const inIds=new Set(todayAtt.map(a=>a.staffId)), present=staff.filter(s=>inIds.has(s.id)), absent=staff.filter(s=>!inIds.has(s.id)), late=todayAtt.filter(a=>a.late && staff.some(s=>s.id===a.staffId));
+  const myAtt=S.attendance.find(a=>a.id===ME.id+"_"+today);
+  const kpi=(label,val,cls="",sub="",href="")=>`<${href?`a href="${href}"`:"div"} class="kpi ${cls}" style="text-decoration:none;color:inherit"><span class="label">${label}</span><span class="v">${val}</span>${sub?`<span class="muted" style="font-size:.76rem">${sub}</span>`:""}</${href?"a":"div"}>`;
+  const row=(dot,t,sub,act,id,pill)=>`<div class="row click" ${act?`data-act="${act}" data-id="${id}"`:""}><span class="dot ${dot}"></span><div class="grow"><div class="t">${t}</div><div class="s">${sub}</div></div>${pill||""}</div>`;
+  const needs=[
+    ...pend.map(a=>row("warn",`Approve ${esc(a.type.toLowerCase())}${a.amount?" · "+rupee(a.amount):""}`,`${esc(nameOf(a.by))} · ${esc(a.note||"")}`,"openApproval",a.id,`<span class="pill warn">Decide</span>`)),
+    ...(missed.length?[`<a class="row click" href="#leads" style="text-decoration:none;color:inherit"><span class="dot bad"></span><div class="grow"><div class="t">${missed.length} lead${missed.length>1?"s":""} not called in time</div><div class="s">Oldest: ${esc(missed.sort((a,b)=>a.slaStart-b.slaStart)[0].name)} · ${esc(nameOf(missed[0].ownerId))}</div></div><span class="pill bad">Chase sales</span></a>`]:[]),
+    ...delayed.map(j=>row("bad",`Job ${esc(j.jobNo)} is behind plan`,`${esc(j.client)} · ${JOB_STAGES[j.stage]} was due ${dShort(new Date(j.stageDue))}`,"openJob",j.id,`<span class="pill bad">Late</span>`)),
+    ...(dueAmt?[`<a class="row click" href="#jobs" style="text-decoration:none;color:inherit"><span class="dot warn"></span><div class="grow"><div class="t">${rupee(dueAmt)} client payments due</div><div class="s">${dues.slice(0,3).map(p=>esc(p.job.client)+" · "+esc(p.label)).join(", ")}${dues.length>3?"…":""}</div></div><span class="pill warn">Collect</span></a>`]:[]),
+    ...stuck.map(d=>row("warn",`${esc(d.challan)} not received yet`,`sent ${dtShort(d.at)}`,"openDispatch",d.id,`<span class="pill warn">24 h+</span>`)),
+    ...short.map(d=>row("bad",`${esc(d.challan)} arrived short`,esc(d.recvNote||"Quantity mismatch"),"openDispatch",d.id,`<span class="pill bad">Short</span>`)),
+    ...(outPend.length?[`<a class="row click" href="#attendance" style="text-decoration:none;color:inherit"><span class="dot warn"></span><div class="grow"><div class="t">${outPend.length} outside check-in${outPend.length>1?"s":""} to approve</div><div class="s">${outPend.map(a=>esc(nameOf(a.staffId))).join(", ")}</div></div><span class="pill warn">Review</span></a>`]:[]),
+    ...(overdue.length?[`<a class="row click" href="#tasks" style="text-decoration:none;color:inherit"><span class="dot bad"></span><div class="grow"><div class="t">${overdue.length} overdue task${overdue.length>1?"s":""}</div><div class="s">${[...new Set(overdue.map(t=>nameOf(t.assignee)))].slice(0,4).map(esc).join(", ")}</div></div><span class="pill bad">Overdue</span></a>`]:[]),
+  ];
+  const openL=live.filter(l=>!["Won","Lost"].includes(l.stage)); const stages=LEAD_STAGES.filter(s=>!["Won","Lost"].includes(s));
+  const maxS=Math.max(1,...stages.map(s=>openL.filter(l=>l.stage===s).length));
+  const pipe=stages.map(s=>{ const n=openL.filter(l=>l.stage===s).length; return `<a href="#leads" style="display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;text-decoration:none;color:inherit;padding:5px 0"><span style="font-size:.86rem">${s}</span><span class="bar"><i style="width:${Math.round(n/maxS*100)}%"></i></span><b class="num" style="text-align:right">${n}</b></a>`; }).join("");
+  const byStage=JOB_STAGES.slice(0,-1).map((s,i)=>[s,active.filter(j=>j.stage===i).length]).filter(x=>x[1]);
+  return `
+  ${!myAtt?`<div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b>Good ${new Date().getHours()<12?"morning":new Date().getHours()<17?"afternoon":"evening"}.</b><div class="muted">You haven't checked in today.</div></div><button class="btn primary" data-act="checkIn">📍 Check in</button></div>`:""}
+  <div class="kpis">
+    ${kpi("Leads this month", mLeads.length, "", `${tLeads.length} today`, "#leads")}
+    ${kpi("Called in 5 min", rate==null?"—":rate+"%", rate==null?"":rate>=90?"ok":rate<70?"alert":"", "Target 90%", "#leads")}
+    ${kpi("Won this month", won.length, won.length?"ok":"", wonVal?rupee(wonVal)+" value":"New projects", "#jobs")}
+    ${kpi("Money in", rupee(mIn), "ok", `Out ${rupee(mOut)} · this month`, "#accounts")}
+    ${kpi("Payments due", rupee(dueAmt), dueAmt?"alert":"", `${dues.length} milestone${dues.length===1?"":"s"}`, "#jobs")}
+    ${kpi("Team today", `${present.length}/${staff.length}`, absent.length?"":"ok", late.length?`${late.length} late`:"All on time", "#attendance")}
+  </div>
+  <div class="grid2">
+    <section class="panel"><div class="panel-h"><h2>Needs you</h2>${pend.length?`<span class="pill warn">${pend.length} approval${pend.length>1?"s":""}</span>`:""}</div>
+      <div class="list">${needs.length?needs.slice(0,12).join(""):`<div class="empty"><b>All clear.</b>Approvals, missed leads, late projects, dues and stuck material show up here.</div>`}</div></section>
+    <section class="panel"><div class="panel-h"><h2>Sales pipeline</h2><a href="#leads" class="muted" style="font-size:.8rem">Open leads →</a></div>
+      ${openL.length?pipe:`<div class="empty">No open leads yet.</div>`}
+      <div class="muted" style="font-size:.8rem;margin-top:8px">${openL.length} open · ${live.filter(l=>l.stage==="Won"&&monthKey(l.createdAt)===mk).length} won · ${live.filter(l=>l.stage==="Lost"&&monthKey(l.createdAt)===mk).length} lost (this month's leads)</div></section>
+  </div>
+  <div class="grid2">
+    <section class="panel"><div class="panel-h"><h2>Projects</h2><a href="#jobs" class="muted" style="font-size:.8rem">All projects →</a></div>
+      ${active.length?`<div class="kv" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${byStage.map(([s,n])=>`<div><span class="label">${esc(s)}</span><b style="font-size:1.3rem">${n}</b></div>`).join("")}</div><div class="muted" style="font-size:.8rem;margin-top:10px">${active.length} running · ${delayed.length} behind plan</div>`:`<div class="empty">No running projects.</div>`}</section>
+    <section class="panel"><div class="panel-h"><h2>Team today</h2><a href="#attendance" class="muted" style="font-size:.8rem">Attendance →</a></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${present.map(s=>{ const a=todayAtt.find(x=>x.staffId===s.id); return `<span class="pill ${a&&a.late?"warn":"good"}" title="In ${a?hhmm(a.inAt):""}">${esc(s.name.split(" ")[0])} · ${a?hhmm(a.inAt):""}</span>`; }).join("")}</div>
+      ${absent.length?`<div class="muted" style="font-size:.82rem;margin-top:10px">Not in: ${absent.map(s=>esc(s.name.split(" ")[0])).join(", ")}</div>`:""}</section>
+  </div>`;
+};
 /* ===================== demo seed (local mode only) ===================== */
 function seedLocal(){
   if(store.get("aos_staff")) return;

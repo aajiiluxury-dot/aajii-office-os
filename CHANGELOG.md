@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.0 — founder home, important-only log
+- New founder home: Leads this month, Called in 5 min, Won this month, Money in/out, Payments due, Team today; Needs you (approvals, missed leads, late projects, dues, stuck/short material, outside check-ins, overdue tasks); Sales pipeline; Projects by stage; Team today.
+- Live activity removed from the home page (all roles). Activity log (menu) shows important actions only.
+- Routine actions are no longer logged: normal check-in/out, logins, password changes, calls, plans, reports, task done, lead stage moves, tags, auto lead assignment, files, schedule, site updates, stock moves.
+
 ## 2.0.2 — founder login
 - My settings → Founder login: the founder makes a separate Office OS login (WhatsApp number or email + own password) that cannot open WordPress admin. The website admin account still opens the OS as founder.
 - Nobody except the founder can reset the founder login (Office OS admins are blocked).
