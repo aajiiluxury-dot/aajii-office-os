@@ -495,7 +495,7 @@ async function hashPin(pin, salt){ try{ const b=await crypto.subtle.digest("SHA-
 /* ===================== constants ===================== */
 const BRANDS = ["AAJII","GHARBANOW"];
 const ROLES = {founder:"Founder",head:"Department head",sales:"Sales",marketing:"Marketing",design:"Design",site:"Site execution",accounts:"Accounts",ops:"Operations",factory:"Factory"};
-const SOURCES = ["Meta ad","Google ad","Website","WhatsApp","Phone call","Referral","Architect","Walk-in","Other"];
+const SOURCES = ["Meta ad","Google ad","ChatGPT ad","Website","WhatsApp","Phone call","Referral","Architect","Walk-in","Other"];
 const LEAD_STAGES = ["New","Contacted","Meet booked","Meet done","Site visit / measure","2D planning","Estimate sent","Negotiation","Won","Lost"];
 const JOB_STAGES = ["Agreement + advance","Design final","Production","Site work","Supervision & QC","Handover","Closed"];
 const LOST_REASONS = ["Price too high","Chose competitor","Project postponed","Not reachable","Budget mismatch","Only enquiring","Other"];
@@ -2293,6 +2293,44 @@ document.addEventListener("submit", async e=>{ if(e.target.id!=="flf") return; e
   const a=$("#fl-pw").value, b=$("#fl-pw2").value; if(a.length<8){ toast("Use at least 8 characters"); return; } if(a!==b){ toast("The two passwords don't match"); return; }
   try{ const r=await window.aajiiApi("founderlogin",{method:"POST",body:JSON.stringify({password:a})}); FL=null; toast(r.updated?"Founder password changed":`Founder login ready: ${r.phone}`); if(r.updated) log("Founder changed the founder login password"); render(); }
   catch(err){ toast(err.message||String(err)); } });
+
+/* ===================== ADS (Meta, Google, ChatGPT) ===================== */
+const ADS = {
+  P:[{src:"Meta ad",key:"meta",name:"Meta (Facebook / Instagram)",short:"Meta"},{src:"Google ad",key:"google",name:"Google Ads",short:"Google"},{src:"ChatGPT ad",key:"chatgpt",name:"ChatGPT Ads",short:"ChatGPT"}],
+  spendDoc(mk){ return (S.adspend||[]).find(d=>d.id===mk)||{}; },
+  month(mk, filt){ const brandOk=filt||(()=>true); const doc=ADS.spendDoc(mk); const by={}; let leads=0, spend=0;
+    ADS.P.forEach(p=>{ const ls=S.leads.filter(l=>brandOk(l) && l.source===p.src && monthKey(l.createdAt)===mk);
+      const sp=["AAJII","GHARBANOW"].filter(b=>UI.brand==="BOTH"||UI.brand===b).reduce((t,b)=>t+Number(((doc[b]||{})[p.key]||{}).spend||0),0);
+      const won=ls.filter(l=>l.stage==="Won").length, meet=ls.filter(l=>LEAD_STAGES.indexOf(l.stage)>=3 && l.stage!=="Lost").length;
+      by[p.src]={leads:ls.length, spend:sp, won, meet, cpl: ls.length&&sp?Math.round(sp/ls.length):null}; leads+=ls.length; spend+=sp; });
+    return {by, leads, spend}; },
+  canEdit(){ return isFounder() || isAdmin() || ME.role==="marketing"; },
+  panel(mk){ const d=ADS.month(mk, inBrand); const doc=ADS.spendDoc(mk);
+    return `<section class="panel"><div class="panel-h"><div><h2>Ads this month</h2><span class="muted" style="font-size:.8rem">Leads from each ad platform${d.spend?", money spent and cost per lead":""}. ${doc.updatedAt?`Spend updated ${dtShort(doc.updatedAt)} by ${esc(nameOf(doc.updatedBy))}.`:"Spend not entered yet."}</span></div>${ADS.canEdit()?`<button class="btn sm" data-act="adSpend">Update spend</button>`:""}</div>
+      <div class="tablewrap"><table><thead><tr><th>Platform</th><th style="text-align:right">Leads</th><th style="text-align:right">Meetings+</th><th style="text-align:right">Won</th><th style="text-align:right">Spend</th><th style="text-align:right">Cost / lead</th></tr></thead><tbody>
+      ${ADS.P.map(p=>{ const x=d.by[p.src]; return `<tr><td><b>${p.name}</b></td><td class="num">${x.leads}</td><td class="num">${x.meet}</td><td class="num">${x.won}</td><td class="num">${x.spend?rupee(x.spend):"—"}</td><td class="num">${x.cpl!=null?rupee(x.cpl):"—"}</td></tr>`; }).join("")}
+      <tr><td><b>Total</b></td><td class="num"><b>${d.leads}</b></td><td></td><td></td><td class="num"><b>${d.spend?rupee(d.spend):"—"}</b></td><td class="num"><b>${d.leads&&d.spend?rupee(Math.round(d.spend/d.leads)):"—"}</b></td></tr>
+      </tbody></table></div></section>`; },
+};
+if(!COLS.includes("adspend")){ COLS.push("adspend"); S.adspend=[]; }
+NAV.splice(Math.max(0,NAV.findIndex(n=>n.id==="leads")+1),0,{id:"ads", label:"Ads", roles:["founder","marketing"]});
+MICON.ads='<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>';
+NAV_DEF.ads=["founder","marketing"];
+VIEWS.ads = () => { const mk=monthKey(); const months=[0,1,2].map(i=>{ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-i); return monthKey(d.getTime()); });
+  return ADS.panel(mk) + `<div class="panel"><div class="panel-h"><h3>Last 3 months</h3></div><div class="tablewrap"><table><thead><tr><th>Month</th>${ADS.P.map(p=>`<th style="text-align:right">${p.short} leads</th><th style="text-align:right">${p.short} spend</th>`).join("")}<th style="text-align:right">Cost / lead</th></tr></thead><tbody>
+    ${months.map(m=>{ const d=ADS.month(m, inBrand); return `<tr><td>${new Date(m+"-01").toLocaleDateString("en-IN",{month:"short",year:"numeric"})}</td>${ADS.P.map(p=>`<td class="num">${d.by[p.src].leads}</td><td class="num">${d.by[p.src].spend?rupee(d.by[p.src].spend):"—"}</td>`).join("")}<td class="num">${d.leads&&d.spend?rupee(Math.round(d.spend/d.leads)):"—"}</td></tr>`; }).join("")}
+    </tbody></table></div><p class="muted" style="font-size:.8rem;margin:8px 0 0">Leads are counted automatically from each lead's Source. Spend is typed in by Marketing (Update spend) from Meta Ads Manager, Google Ads and ChatGPT Ads Manager.</p></div>`; };
+Object.assign(ACTS,{ adSpend: ()=>{ const mk=monthKey(); const doc=ADS.spendDoc(mk);
+  const brands=UI.brand==="BOTH"?["AAJII","GHARBANOW"]:[UI.brand];
+  openModal(`Ad spend · ${new Date(mk+"-01").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}`, `<form id="asf" class="grid2" style="gap:12px">
+    <p class="muted full" style="margin:0">Type the total spent <b>so far this month</b> (from each Ads Manager). Leads are counted automatically.</p>
+    ${brands.map(b=>ADS.P.map(p=>`<div class="field"><label for="as-${b}-${p.key}">${b==="GHARBANOW"?"GharBanow":b} · ${p.short} (₹)</label><input id="as-${b}-${p.key}" type="number" min="0" inputmode="numeric" value="${esc(((doc[b]||{})[p.key]||{}).spend||"")}"></div>`).join("")).join("")}
+    <div class="actions full"><button type="button" class="btn" id="cancel">Cancel</button><button class="btn primary">Save</button></div></form>`, ()=>{
+    $("#cancel").onclick=closeModal;
+    $("#asf").onsubmit=async e=>{ e.preventDefault(); const v={...doc}; delete v.id;
+      brands.forEach(b=>{ v[b]={...(v[b]||{})}; ADS.P.forEach(p=>{ v[b][p.key]={spend:Number($(`#as-${b}-${p.key}`).value||0)}; }); });
+      v.updatedAt=now(); v.updatedBy=ME.id; await Data.set("adspend",mk,v); log(`Ad spend updated for ${mk}`); closeModal(); toast("Spend saved"); };
+  }); } });
 /* ===================== FOUNDER HOME (business view) ===================== */
 const _dashAll = VIEWS.dashboard;
 VIEWS.dashboard = () => {
@@ -2339,7 +2377,7 @@ VIEWS.dashboard = () => {
     ${kpi("Leads this month", mLeads.length, "", `${tLeads.length} today`, "#leads")}
     ${kpi("Called in 5 min", rate==null?"—":rate+"%", rate==null?"":rate>=90?"ok":rate<70?"alert":"", "Target 90%", "#leads")}
     ${kpi("Won this month", won.length, won.length?"ok":"", wonVal?rupee(wonVal)+" value":"New projects", "#jobs")}
-    ${kpi("Money in", rupee(mIn), "ok", `Out ${rupee(mOut)} · this month`, "#accounts")}
+    ${(()=>{ const ad=ADS.month(mk, inBrand); return kpi("Ads this month", ad.leads, "", `${ADS.P.map(p=>`${p.short} ${ad.by[p.src].leads}`).join(" · ")}${ad.spend?" · "+rupee(ad.spend)+" spent":""}`, "#ads"); })()}
     ${kpi("Payments due", rupee(dueAmt), dueAmt?"alert":"", `${dues.length} milestone${dues.length===1?"":"s"}`, "#jobs")}
     ${kpi("Team today", `${present.length}/${staff.length}`, absent.length?"":"ok", late.length?`${late.length} late`:"All on time", "#attendance")}
   </div>
@@ -2350,6 +2388,7 @@ VIEWS.dashboard = () => {
       ${openL.length?pipe:`<div class="empty">No open leads yet.</div>`}
       <div class="muted" style="font-size:.8rem;margin-top:8px">${openL.length} open · ${live.filter(l=>l.stage==="Won"&&monthKey(l.createdAt)===mk).length} won · ${live.filter(l=>l.stage==="Lost"&&monthKey(l.createdAt)===mk).length} lost (this month's leads)</div></section>
   </div>
+  ${ADS.panel(mk)}
   <div class="grid2">
     <section class="panel"><div class="panel-h"><h2>Projects</h2><a href="#jobs" class="muted" style="font-size:.8rem">All projects →</a></div>
       ${active.length?`<div class="kv" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${byStage.map(([s,n])=>`<div><span class="label">${esc(s)}</span><b style="font-size:1.3rem">${n}</b></div>`).join("")}</div><div class="muted" style="font-size:.8rem;margin-top:10px">${active.length} running · ${delayed.length} behind plan</div>`:`<div class="empty">No running projects.</div>`}</section>

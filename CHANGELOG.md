@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0 — Ads
+- Founder home: Money in replaced by Ads this month (leads per platform + spend). New Ads panel: Meta, Google, ChatGPT — leads, meetings+, won, spend, cost per lead.
+- New Ads page (founder + marketing): this month and last 3 months. Marketing types monthly spend per platform and brand (Update spend).
+- New lead source "ChatGPT ad" (auto-detected from campaign/form names containing ChatGPT/OpenAI).
+
 ## 2.1.0 — founder home, important-only log
 - New founder home: Leads this month, Called in 5 min, Won this month, Money in/out, Payments due, Team today; Needs you (approvals, missed leads, late projects, dues, stuck/short material, outside check-ins, overdue tasks); Sales pipeline; Projects by stage; Team today.
 - Live activity removed from the home page (all roles). Activity log (menu) shows important actions only.
