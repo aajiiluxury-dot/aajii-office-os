@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.2 — founder login
+- My settings → Founder login: the founder makes a separate Office OS login (WhatsApp number or email + own password) that cannot open WordPress admin. The website admin account still opens the OS as founder.
+- Nobody except the founder can reset the founder login (Office OS admins are blocked).
+
 ## 2.0.1
 - Undo check-in / Undo check-out on the Attendance page (same day) for mistakes; then check in/out again. Every undo is in the Activity log; undone check-outs show "Corrected" to heads.
 

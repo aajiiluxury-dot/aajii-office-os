@@ -2271,6 +2271,25 @@ document.addEventListener("change", async e=>{
   if(e.target.id==="geo-ll"){ const m=e.target.value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/); if(!m){ toast("Paste like: 26.1494, 91.7866"); return; } await saveSettings({officeLat:+m[1], officeLng:+m[2]}); log("Office GPS location changed"); toast("Office location saved"); }
   if(e.target.id==="geo-r"){ const r=Math.max(30,Math.min(2000,+e.target.value||150)); await saveSettings({officeRadius:r}); log(`Attendance radius set to ${r} m`); toast(`Radius ${r} m saved`); }
 });
+/* ===================== FOUNDER LOGIN (separate from website admin) ===================== */
+let FL=null, flBusy=false;
+function loadFL(){ if(flBusy||!window.aajiiApi) return; flBusy=true; window.aajiiApi("founderlogin").then(r=>{ FL=r; flBusy=false; if(UI.route==="me") render(); }).catch(()=>{ flBusy=false; FL={err:true}; }); }
+const _meFL = VIEWS.me;
+VIEWS.me = () => { const base=_meFL(); if(!isFounder()||!window.FB_MODE) return base; if(!FL) loadFL();
+  const box = !FL ? `<p class="muted">Checking…</p>` : FL.err ? `<p class="muted">Could not load.</p>` : `
+    <p style="margin:0 0 8px">${FL.separate?`✅ You have your own Office OS login. Log in at <b>aajii.in/office</b> with <b class="mono">${esc(FL.phone)}</b>${FL.email?` or <b>${esc(FL.email)}</b>`:""} and your founder password. Your website admin login is separate.`:`Right now you open the Office OS with your <b>website admin</b> account. Make a separate founder login for daily use on your phone: it can do everything a founder does in the OS, but cannot open WordPress admin.`}</p>
+    <form id="flf" class="form" autocomplete="off">
+      <div class="field"><label>Login</label><input value="${esc(FL.phone)}${FL.email?" or "+esc(FL.email):""}" readonly></div>
+      <div class="field"><label for="fl-pw">${FL.separate?"New founder password":"Founder password"} (min 8)</label><input id="fl-pw" type="password" minlength="8" required autocomplete="new-password"></div>
+      <div class="field"><label for="fl-pw2">Type it again</label><input id="fl-pw2" type="password" minlength="8" required autocomplete="new-password"></div>
+      <div class="actions full"><button class="btn primary">${FL.separate?"Change founder password":"Create founder login"}</button></div>
+    </form>
+    <p class="muted" style="font-size:.78rem;margin:8px 0 0">Use a different password from your website admin. Nobody else (not even Office OS admins) can reset this login.</p>`;
+  return base + `<div class="panel" id="flp"><div class="panel-h"><h3>Founder login</h3></div>${box}</div>`; };
+document.addEventListener("submit", async e=>{ if(e.target.id!=="flf") return; e.preventDefault();
+  const a=$("#fl-pw").value, b=$("#fl-pw2").value; if(a.length<8){ toast("Use at least 8 characters"); return; } if(a!==b){ toast("The two passwords don't match"); return; }
+  try{ const r=await window.aajiiApi("founderlogin",{method:"POST",body:JSON.stringify({password:a})}); FL=null; toast(r.updated?"Founder password changed":`Founder login ready: ${r.phone}`); log(r.updated?"Founder changed the founder login password":"Founder login created (separate from website admin)"); render(); }
+  catch(err){ toast(err.message||String(err)); } });
 /* ===================== demo seed (local mode only) ===================== */
 function seedLocal(){
   if(store.get("aos_staff")) return;

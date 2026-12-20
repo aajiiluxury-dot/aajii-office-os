@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 2.0.1
+ * Version: 2.0.2
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '2.0.1' );
+define( 'AAJII_OS_VER', '2.0.2' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -188,6 +188,7 @@ add_action( 'rest_api_init', function () {
 	register_rest_route( 'aajii/v1', '/join', array( 'methods' => array( 'GET', 'POST' ), 'permission_callback' => '__return_true', 'callback' => 'aajii_os_rest_join' ) );
 	register_rest_route( 'aajii/v1', '/joindecide', array( 'methods' => 'POST', 'permission_callback' => $tadmin, 'callback' => 'aajii_os_rest_joindecide' ) );
 	register_rest_route( 'aajii/v1', '/joinlink', array( 'methods' => 'POST', 'permission_callback' => $tadmin, 'callback' => function ( WP_REST_Request $r ) { if ( $r->get_param( 'renew' ) ) { delete_option( 'aajii_os_join_code' ); } return array( 'url' => aajii_os_join_url() ); } ) );
+	register_rest_route( 'aajii/v1', '/founderlogin', array( 'methods' => array( 'GET', 'POST' ), 'permission_callback' => function () { return aajii_os_is_member() && aajii_os_is_founder(); }, 'callback' => 'aajii_os_rest_founderlogin' ) );
 	register_rest_route( 'aajii/v1', '/password', array( 'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => 'aajii_os_rest_password' ) );
 	// Incoming leads from Google Sheet (Meta / Google ads), Google Ads lead form webhook, website forms. Protected by a secret key.
 	register_rest_route( 'aajii/v1', '/lead', array( 'methods' => array( 'POST', 'GET' ), 'permission_callback' => '__return_true', 'callback' => 'aajii_os_rest_lead' ) );
@@ -335,10 +336,37 @@ function aajii_os_sync_login( $uid, $phone10 ) {
 	clean_user_cache( $uid );
 	return true;
 }
+/** Founder's own Office OS login, separate from the website admin account. */
+function aajii_os_rest_founderlogin( WP_REST_Request $r ) {
+	$doc = null;
+	foreach ( aajii_os_all( 'staff' ) as $st ) { if ( ( $st['role'] ?? '' ) === 'founder' && ( $st['active'] ?? true ) !== false ) { $doc = $st; break; } }
+	if ( ! $doc ) { return new WP_Error( 'bad', 'No founder profile found', array( 'status' => 404 ) ); }
+	$sid   = $doc['id'];
+	$cur   = (int) ( $doc['wpUser'] ?? 0 );
+	$sep   = $cur && get_userdata( $cur ) && ! user_can( $cur, 'manage_options' );
+	$phone = aajii_os_phone10( $doc['phone'] ?? '' );
+	if ( 'GET' === $r->get_method() ) { return array( 'separate' => $sep, 'phone' => $phone, 'email' => $doc['email'] ?? '' ); }
+	$pw = (string) $r->get_param( 'password' );
+	if ( strlen( $pw ) < 8 ) { return new WP_Error( 'pw', 'Use at least 8 characters for the founder password', array( 'status' => 400 ) ); }
+	if ( strlen( $phone ) !== 10 ) { return new WP_Error( 'phone', 'Add your WhatsApp number to your founder profile first', array( 'status' => 400 ) ); }
+	if ( $sep ) { wp_set_password( $pw, $cur ); return array( 'ok' => true, 'phone' => $phone, 'updated' => true ); }
+	$login = username_exists( $phone ) ? 'founder_' . $phone : $phone;
+	if ( username_exists( $login ) ) { return new WP_Error( 'exists', 'A login named ' . $login . ' already exists. Ask your developer to remove it first.', array( 'status' => 409 ) ); }
+	$uid = wp_insert_user( array( 'user_login' => $login, 'user_pass' => $pw, 'display_name' => $doc['name'] ?? 'Founder', 'first_name' => $doc['name'] ?? '', 'user_email' => $login . '@staff.invalid', 'role' => 'aajii_staff' ) );
+	if ( is_wp_error( $uid ) ) { return $uid; }
+	update_user_meta( $uid, 'aajii_staff_id', $sid );
+	$d = $doc; unset( $d['id'] ); $d['wpUser'] = (int) $uid; $d['uid'] = 'wp' . $uid; // the website admin keeps opening the OS as founder too (its own link stays)
+	aajii_os_put( 'staff', $sid, $d );
+	aajii_os_put( 'activity', wp_generate_password( 20, false ), array( 'at' => aajii_os_ms(), 'who' => $doc['name'] ?? 'Founder', 'whoId' => $sid, 'brand' => '', 'text' => 'Founder set up a separate Office OS login', 'kind' => 'ok' ) );
+	return array( 'ok' => true, 'phone' => $phone );
+}
+
 function aajii_os_rest_reset( WP_REST_Request $r ) {
 	$uid = (int) preg_replace( '/\D/', '', (string) $r->get_param( 'uid' ) );
 	if ( ! $uid || ! get_userdata( $uid ) ) { return new WP_Error( 'bad', 'This person has no login yet', array( 'status' => 404 ) ); }
 	if ( ! aajii_os_is_founder() && user_can( $uid, 'manage_options' ) ) { return new WP_Error( 'forbidden', 'Only the founder can change this login', array( 'status' => 403 ) ); }
+	$tsd = aajii_os_get( 'staff', (string) get_user_meta( $uid, 'aajii_staff_id', true ) );
+	if ( ! aajii_os_is_founder() && is_array( $tsd ) && ( $tsd['role'] ?? '' ) === 'founder' ) { return new WP_Error( 'forbidden', 'Only the founder can change the founder login', array( 'status' => 403 ) ); }
 	$phone = aajii_os_phone10( $r->get_param( 'phone' ) );
 	$res   = aajii_os_sync_login( $uid, $phone );
 	if ( is_wp_error( $res ) ) { return $res; }
