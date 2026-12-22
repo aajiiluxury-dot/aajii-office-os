@@ -2401,7 +2401,7 @@ VIEWS.ads = () => {
   return `<div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div class="filters">${plats.map(([k,l])=>`<button class="chip" data-act="adsPlat" data-id="${k}" aria-pressed="${ADSV.plat===k}">${l}</button>`).join("")}</div>
       <div style="display:flex;gap:10px;align-items:center"><span class="muted" style="font-size:.8rem">${last?`Updated ${dtShort(last)} · auto every few hours`:"Not connected yet"}</span><button class="btn sm" data-act="adsRefresh">↻ Refresh now</button></div></div>
-    ${!all.length?`<div class="panel banner"><b>Ads are not connected yet.</b> ${isAdmin()?`Connect Meta and Google in <a href="#team">Admin → Ads connections</a>. After that the numbers fill in by themselves.`:`Ask the Office OS admin to connect Meta and Google in Admin → Ads connections. After that the numbers fill in by themselves.`}</div>`:""}
+    ${!all.length?`<div class="panel banner"><b>Ads are not connected yet.</b> ${(isAdmin()||isFounder())?`Connect Meta and Google in <b>Ads connections</b> at the bottom of this page. After that the numbers fill in by themselves.`:`Ask the Office OS admin to connect Meta and Google in Admin → Ads connections. After that the numbers fill in by themselves.`}</div>`:""}
     <div class="kpis">
       ${t("Spend this month", rupee(Math.round(spend)), a.cpm?`CPM ${rupee(Math.round(a.cpm))}`:"")}
       ${t("People reached", a.reach?fmtN(a.reach):"—", a.impressions?`${fmtN(a.impressions)} views`:"")}
@@ -2422,12 +2422,11 @@ Object.assign(ACTS,{ adsPlat: k=>{ ADSV.plat=k||"all"; render(); },
 
 /* Admin → Ads connections */
 let ADSC=null, adscBusy=false;
-function loadAdsc(){ if(adscBusy||!window.aajiiApi) return; adscBusy=true; window.aajiiApi("adsconfig").then(r=>{ ADSC=r; adscBusy=false; if(UI.route==="team") render(); }).catch(()=>{ adscBusy=false; ADSC={err:true}; }); }
-const _teamAds = VIEWS.team;
-VIEWS.team = () => { const base=_teamAds(); if(!isAdmin()&&!isFounder()) return base; if(!ADSC) loadAdsc();
-  if(!ADSC||ADSC.err) return base + `<div class="panel"><div class="panel-h"><h2>Ads connections</h2></div><p class="muted">${ADSC?"Could not load.":"Loading…"}</p></div>`;
+function loadAdsc(){ if(adscBusy||!window.aajiiApi) return; adscBusy=true; window.aajiiApi("adsconfig").then(r=>{ ADSC=r; adscBusy=false; if(UI.route==="team"||UI.route==="ads") render(); }).catch(()=>{ adscBusy=false; ADSC={err:true}; }); }
+function adscPanel(){ if(!ADSC) loadAdsc();
+  if(!ADSC||ADSC.err) return `<div class="panel"><div class="panel-h"><h2>Ads connections</h2></div><p class="muted">${ADSC?"Could not load.":"Loading…"}</p></div>`;
   const m=(ADSC.status||{}).meta; const res=m&&m.result?Object.entries(m.result).map(([b,v])=>`${b}: ${String(v).startsWith("ok")?"✅ "+esc(v==='ok'?'working':v):"⚠️ "+esc(v)}`).join(" · "):"";
-  return base + `<div class="panel" id="adsc"><div class="panel-h"><div><h2>Ads connections</h2><span class="muted" style="font-size:.82rem">Connect once; the Ads page then fills in by itself (Meta every 3 hours, Google every hour).</span></div></div>
+  return `<div class="panel" id="adsc"><div class="panel-h"><div><h2>Ads connections</h2><span class="muted" style="font-size:.82rem">Connect once; the Ads page then fills in by itself (Meta every 3 hours, Google every hour).</span></div></div>
     <h3 style="margin:6px 0">1 · Meta (Facebook / Instagram)</h3>
     <p class="muted" style="font-size:.84rem;margin:0 0 8px">${ADSC.tokenSet?`Token saved (…${esc(ADSC.tokenEnd)}). ${m?`Last update ${dtShort(m.at)} — ${res}`:""}`:"Not connected."}</p>
     <form id="adscf" class="grid2" style="gap:12px">
@@ -2445,7 +2444,11 @@ VIEWS.team = () => { const base=_teamAds(); if(!isAdmin()&&!isFounder()) return 
     <p class="muted" style="font-size:.84rem;margin:0 0 8px">In each Google Ads account: <b>Tools → Bulk actions → Scripts → +</b> → paste the script for that brand → <b>Authorize</b> → <b>Run</b> once → set <b>Frequency: Hourly</b>.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-act="adscCopy" data-id="AAJII">Copy script · AAJII</button><button class="btn" data-act="adscCopy" data-id="GHARBANOW">Copy script · GharBanow</button></div>
     <h3 style="margin:16px 0 6px">3 · ChatGPT Ads</h3>
-    <p class="muted" style="font-size:.84rem;margin:0">For now, Marketing types the monthly ChatGPT spend in Ads → Update spend. Leads from ChatGPT ads are counted automatically by Source.</p></div>`; };
+    <p class="muted" style="font-size:.84rem;margin:0">For now, Marketing types the monthly ChatGPT spend in Ads → Update spend. Leads from ChatGPT ads are counted automatically by Source.</p></div>`; }
+const _teamAds = VIEWS.team;
+VIEWS.team = () => { const base=_teamAds(); return (isAdmin()||isFounder()) ? base + adscPanel() : base; };
+const _adsView = VIEWS.ads;
+VIEWS.ads = () => _adsView() + ((isAdmin()||isFounder()) ? adscPanel() : "");
 document.addEventListener("submit", async e=>{ if(e.target.id!=="adscf") return; e.preventDefault();
   toast("Saving and testing…");
   try{ const r=await window.aajiiApi("adsconfig",{method:"POST",body:JSON.stringify({accounts:{AAJII:$("#ac-a").value.trim(),GHARBANOW:$("#ac-g").value.trim()},token:$("#ac-t").value.trim()})});

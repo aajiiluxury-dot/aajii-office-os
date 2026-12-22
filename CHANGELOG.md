@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.4.2
+- Ads connections also at the bottom of the Ads page (founder and admin).
+
 ## 2.4.1
 - Meta: several ad accounts per brand (comma separated); numbers are added together, campaigns listed from all.
 
