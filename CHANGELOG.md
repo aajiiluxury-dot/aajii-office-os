@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.4.5
+- Lead sheet script now sends new leads every 1 minute (was 5) so sales can call faster.
+
 ## 2.4.4
 - Make.com: also accepts Facebook Insights Get Insights rows (campaign rows and daily rows) sent through Array aggregator + Transform to JSON.
 

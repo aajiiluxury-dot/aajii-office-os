@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 2.4.4
+ * Version: 2.4.5
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '2.4.4' );
+define( 'AAJII_OS_VER', '2.4.5' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -691,7 +691,7 @@ function aajii_os_apps_script( $brand = 'AAJII' ) {
 /* AAJII Office OS — send leads from this Google Sheet to the Office OS.
    Works for Meta (Facebook/Instagram) and Google ad lead sheets.
    Run setup once and allow the permissions: existing leads are brought in now (50 at a time),
-   new rows follow every 5 minutes. To NOT bring old leads, run markOldRowsAsSkipped first. */
+   new rows follow every minute. To NOT bring old leads, run markOldRowsAsSkipped first. */
 const OS_URL = '{$url}';
 const OS_KEY = '{$key}';
 const BRAND  = '{$brand}';   // AAJII or GHARBANOW
@@ -748,7 +748,7 @@ function markOldRowsAsSkipped() {
 }
 function setup() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'sendNewLeads') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('sendNewLeads').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('sendNewLeads').timeBased().everyMinutes(1).create();
   sendNewLeads();
 }
 JS;
@@ -935,7 +935,7 @@ function aajii_os_admin_page() {
 		<ol>
 			<li>Open the lead sheet → <b>Extensions → Apps Script</b>.</li>
 			<li>Delete what is there, paste the code below, click <b>Save</b>. (For GHARBANOW sheets change <code>BRAND</code> to <code>'GHARBANOW'</code>.)</li>
-			<li>Choose <b>setup</b> → <b>Run</b> → allow permissions. Existing leads come in now (50 every 5 minutes), new ones every 5 minutes; the sheet shows <i>Sent ✓</i> in the new "OS Status" column.</li>
+			<li>Choose <b>setup</b> → <b>Run</b> → allow permissions. Existing leads come in now (50 a minute), new ones within a minute; the sheet shows <i>Sent ✓</i> in the new "OS Status" column.</li>
 			<li>Don't want old leads? Run <b>markOldRowsAsSkipped</b> once before setup. The same steps are also in the Office OS → Settings.</li>
 		</ol>
 		<textarea class="large-text code" rows="14" readonly onclick="this.select()"><?php echo esc_textarea( aajii_os_apps_script() ); ?></textarea>
