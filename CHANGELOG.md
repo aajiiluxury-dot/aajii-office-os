@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0 — automatic ads data
+- Meta (Facebook/Instagram): connect once with a System User token + ad account IDs (Admin → Ads connections); numbers update every 3 hours and on Refresh now.
+- Google Ads: copy-paste script per brand (Google Ads → Scripts, hourly) sends spend, clicks, conversions, daily numbers and campaigns.
+- New Ads page: platform tabs; spend, reach, views, clicks, CTR, cost per click, platform leads, cost per lead, Office OS leads, meetings/won, cost per meeting; 30-day spend/leads chart; campaign table with status.
+- Founder home Ads card/panel now uses the automatic spend. ChatGPT spend stays manual for now.
+- Token is kept only on the server, never sent to the app. Sales cannot see ad data.
+
 ## 2.3.1
 - My tasks: ✓ marks your own task done in one tap; 🗑 deletes a task (one confirmation).
 - Delete task: the person who created it, admins and heads. Own tasks need no proof to finish; tasks from others still need proof.

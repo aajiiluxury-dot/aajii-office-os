@@ -2344,7 +2344,7 @@ const ADS = {
     return {by, leads, spend}; },
   canEdit(){ return isFounder() || isAdmin() || ME.role==="marketing"; },
   panel(mk){ const d=ADS.month(mk, inBrand); const doc=ADS.spendDoc(mk);
-    return `<section class="panel"><div class="panel-h"><div><h2>Ads this month</h2><span class="muted" style="font-size:.8rem">Leads from each ad platform${d.spend?", money spent and cost per lead":""}. ${doc.updatedAt?`Spend updated ${dtShort(doc.updatedAt)} by ${esc(nameOf(doc.updatedBy))}.`:"Spend not entered yet."}</span></div>${ADS.canEdit()?`<button class="btn sm" data-act="adSpend">Update spend</button>`:""}</div>
+    return `<section class="panel"><div class="panel-h"><div><h2>Ads this month</h2><span class="muted" style="font-size:.8rem">Leads from each ad platform${d.spend?", money spent and cost per lead":""}. ${doc.updatedAt?`Spend updated ${dtShort(doc.updatedAt)}${doc.updatedBy==="auto"?" automatically":" by "+esc(nameOf(doc.updatedBy))}.`:"Spend not entered yet."}</span></div>${ADS.canEdit()?`<button class="btn sm" data-act="adSpend">Update spend</button>`:""}</div>
       <div class="tablewrap"><table><thead><tr><th>Platform</th><th style="text-align:right">Leads</th><th style="text-align:right">Meetings+</th><th style="text-align:right">Won</th><th style="text-align:right">Spend</th><th style="text-align:right">Cost / lead</th></tr></thead><tbody>
       ${ADS.P.map(p=>{ const x=d.by[p.src]; return `<tr><td><b>${p.name}</b></td><td class="num">${x.leads}</td><td class="num">${x.meet}</td><td class="num">${x.won}</td><td class="num">${x.spend?rupee(x.spend):"—"}</td><td class="num">${x.cpl!=null?rupee(x.cpl):"—"}</td></tr>`; }).join("")}
       <tr><td><b>Total</b></td><td class="num"><b>${d.leads}</b></td><td></td><td></td><td class="num"><b>${d.spend?rupee(d.spend):"—"}</b></td><td class="num"><b>${d.leads&&d.spend?rupee(Math.round(d.spend/d.leads)):"—"}</b></td></tr>
@@ -2369,6 +2369,91 @@ Object.assign(ACTS,{ adSpend: ()=>{ const mk=monthKey(); const doc=ADS.spendDoc(
       brands.forEach(b=>{ v[b]={...(v[b]||{})}; ADS.P.forEach(p=>{ v[b][p.key]={spend:Number($(`#as-${b}-${p.key}`).value||0)}; }); });
       v.updatedAt=now(); v.updatedBy=ME.id; await Data.set("adspend",mk,v); log(`Ad spend updated for ${mk}`); closeModal(); toast("Spend saved"); };
   }); } });
+/* ===================== ADS — full view (auto data) ===================== */
+if(!COLS.includes("adsdata")){ COLS.push("adsdata"); S.adsdata=[]; }
+let ADSV={plat:"all"};
+const n0=v=>Number(v||0), fmtN=v=>n0(v).toLocaleString("en-IN"), pct=v=>n0(v).toFixed(2)+"%";
+function adsDocs(mk){ const br=UI.brand==="BOTH"?["AAJII","GHARBANOW"]:[UI.brand]; return (S.adsdata||[]).filter(d=>d.month===mk && br.includes(d.brand)); }
+function adsAgg(docs){ const s={spend:0,impressions:0,reach:0,clicks:0,leads:0,conversations:0}; docs.forEach(d=>{ const x=d.summary||{}; Object.keys(s).forEach(k=>s[k]+=n0(x[k])); });
+  s.ctr=s.impressions?s.clicks/s.impressions*100:0; s.cpc=s.clicks?s.spend/s.clicks:0; s.cpm=s.impressions?s.spend/s.impressions*1000:0; s.cpl=s.leads?s.spend/s.leads:0; return s; }
+function adsChart(docs){
+  const days={}; docs.forEach(d=>(d.daily||[]).forEach(x=>{ const k=x.d; days[k]=days[k]||{spend:0,leads:0}; days[k].spend+=n0(x.spend); days[k].leads+=n0(x.leads); }));
+  const keys=Object.keys(days).sort().slice(-30); if(!keys.length) return `<div class="empty">Daily numbers appear after the first automatic update.</div>`;
+  const W=720,H=180,P=28, maxS=Math.max(1,...keys.map(k=>days[k].spend)), maxL=Math.max(1,...keys.map(k=>days[k].leads)), bw=(W-P*2)/keys.length;
+  const bars=keys.map((k,i)=>{ const h=(days[k].spend/maxS)*(H-P*2); return `<rect x="${(P+i*bw+1).toFixed(1)}" y="${(H-P-h).toFixed(1)}" width="${Math.max(2,bw-3).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="#0C3E35" opacity=".85"><title>${k}: ${rupee(Math.round(days[k].spend))} · ${days[k].leads} leads</title></rect>`; }).join("");
+  const line=keys.map((k,i)=>`${(P+i*bw+bw/2).toFixed(1)},${(H-P-(days[k].leads/maxL)*(H-P*2)).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:260px" role="img" aria-label="Daily spend and leads, last 30 days">${bars}<polyline points="${line}" fill="none" stroke="#E0A93B" stroke-width="2.5" stroke-linejoin="round"/>
+    <text x="${P}" y="14" font-size="11" fill="#5B6E66">Spend (bars, max ${rupee(Math.round(maxS))}/day) · Leads (gold line, max ${maxL}/day)</text>
+    <text x="${P}" y="${H-8}" font-size="10" fill="#5B6E66">${keys[0].slice(5)}</text><text x="${W-P}" y="${H-8}" font-size="10" fill="#5B6E66" text-anchor="end">${keys[keys.length-1].slice(5)}</text></svg>`;
+}
+VIEWS.ads = () => {
+  const mk=monthKey(), all=adsDocs(mk), plats=[["all","All platforms"],["meta","Meta"],["google","Google"],["chatgpt","ChatGPT"]];
+  const docs=ADSV.plat==="all"?all:all.filter(d=>d.platform===ADSV.plat), a=adsAgg(docs);
+  const srcMap={meta:"Meta ad",google:"Google ad",chatgpt:"ChatGPT ad"};
+  const osL=S.leads.filter(inBrand).filter(l=>monthKey(l.createdAt)===mk && (ADSV.plat==="all"?Object.values(srcMap).includes(l.source):l.source===srcMap[ADSV.plat]));
+  const meet=osL.filter(l=>LEAD_STAGES.indexOf(l.stage)>=3 && l.stage!=="Lost").length, won=osL.filter(l=>l.stage==="Won").length;
+  const manual=ADS.month(mk,inBrand);
+  const spend=(ADSV.plat==="all"?["meta","google","chatgpt"]:[ADSV.plat]).reduce((t,p)=>{ const ds=all.filter(d=>d.platform===p); return t+(ds.length?ds.reduce((x,d)=>x+n0((d.summary||{}).spend),0):n0((manual.by[srcMap[p]]||{}).spend)); },0);
+  const last=docs.reduce((m,d)=>Math.max(m,d.fetchedAt||0),0);
+  const t=(l,v,sub="")=>`<div class="kpi"><span class="label">${l}</span><span class="v" style="font-size:1.6rem">${v}</span>${sub?`<span class="muted" style="font-size:.74rem">${sub}</span>`:""}</div>`;
+  const camps=docs.flatMap(d=>(d.campaigns||[]).map(c=>({...c,platform:d.platform,brand:d.brand}))).sort((x,y)=>n0(y.spend)-n0(x.spend));
+  const stPill=s=>{ s=String(s||"").toUpperCase(); return s==="ACTIVE"||s==="ENABLED"?`<span class="pill good">On</span>`:s?`<span class="pill">${esc(s.replace(/_/g," ").toLowerCase())}</span>`:""; };
+  return `<div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div class="filters">${plats.map(([k,l])=>`<button class="chip" data-act="adsPlat" data-id="${k}" aria-pressed="${ADSV.plat===k}">${l}</button>`).join("")}</div>
+      <div style="display:flex;gap:10px;align-items:center"><span class="muted" style="font-size:.8rem">${last?`Updated ${dtShort(last)} · auto every few hours`:"Not connected yet"}</span><button class="btn sm" data-act="adsRefresh">↻ Refresh now</button></div></div>
+    ${!all.length?`<div class="panel banner"><b>Ads are not connected yet.</b> ${isAdmin()?`Connect Meta and Google in <a href="#team">Admin → Ads connections</a>. After that the numbers fill in by themselves.`:`Ask the Office OS admin to connect Meta and Google in Admin → Ads connections. After that the numbers fill in by themselves.`}</div>`:""}
+    <div class="kpis">
+      ${t("Spend this month", rupee(Math.round(spend)), a.cpm?`CPM ${rupee(Math.round(a.cpm))}`:"")}
+      ${t("People reached", a.reach?fmtN(a.reach):"—", a.impressions?`${fmtN(a.impressions)} views`:"")}
+      ${t("Clicks", fmtN(a.clicks), a.clicks?`CTR ${pct(a.ctr)} · ${rupee(Math.round(a.cpc))}/click`:"")}
+      ${t("Leads (ad platform)", fmtN(a.leads), a.leads?`${rupee(Math.round(a.cpl))} per lead`:a.conversations?`${a.conversations} WhatsApp chats`:"")}
+      ${t("Leads in Office OS", osL.length, spend&&osL.length?`${rupee(Math.round(spend/osL.length))} per lead`:"")}
+      ${t("Meetings / Won", `${meet} / ${won}`, spend&&meet?`${rupee(Math.round(spend/meet))} per meeting`:"")}
+    </div>
+    <section class="panel"><div class="panel-h"><h3>Last 30 days</h3></div>${adsChart(docs)}</section>
+    <section class="panel"><div class="panel-h"><h3>Campaigns this month</h3><span class="muted" style="font-size:.8rem">${camps.length} with spend</span></div>
+      ${camps.length?`<div class="tablewrap"><table><thead><tr><th>Campaign</th>${UI.brand==="BOTH"?"<th>Brand</th>":""}<th>Platform</th><th>Status</th><th style="text-align:right">Spend</th><th style="text-align:right">Views</th><th style="text-align:right">Clicks</th><th style="text-align:right">CTR</th><th style="text-align:right">Leads</th><th style="text-align:right">Cost/lead</th></tr></thead><tbody>
+      ${camps.map(c=>`<tr><td><b>${esc(c.name)}</b></td>${UI.brand==="BOTH"?`<td>${c.brand==="GHARBANOW"?"GharBanow":"AAJII"}</td>`:""}<td>${c.platform==="meta"?"Meta":c.platform==="google"?"Google":"ChatGPT"}</td><td>${stPill(c.status)}</td><td class="num">${rupee(Math.round(c.spend))}</td><td class="num">${fmtN(c.impr)}</td><td class="num">${fmtN(c.clicks)}</td><td class="num">${pct(c.ctr)}</td><td class="num">${fmtN(c.leads)}</td><td class="num">${c.cpl!=null?rupee(c.cpl):"—"}</td></tr>`).join("")}
+      </tbody></table></div>`:`<div class="empty">Campaigns appear after the first automatic update.</div>`}</section>
+    ${ADS.panel(mk)}`;
+};
+Object.assign(ACTS,{ adsPlat: k=>{ ADSV.plat=k||"all"; render(); },
+  adsRefresh: async ()=>{ toast("Fetching Meta numbers…"); try{ const r=await window.aajiiApi("adsrefresh",{method:"POST",body:"{}"}); toast(r.ok?"Updated":("Meta: "+(r.msg||JSON.stringify(r.result||{})))); if(window.aajiiSyncNow) window.aajiiSyncNow(); }catch(e){ toast(e.message); } } });
+
+/* Admin → Ads connections */
+let ADSC=null, adscBusy=false;
+function loadAdsc(){ if(adscBusy||!window.aajiiApi) return; adscBusy=true; window.aajiiApi("adsconfig").then(r=>{ ADSC=r; adscBusy=false; if(UI.route==="team") render(); }).catch(()=>{ adscBusy=false; ADSC={err:true}; }); }
+const _teamAds = VIEWS.team;
+VIEWS.team = () => { const base=_teamAds(); if(!isAdmin()&&!isFounder()) return base; if(!ADSC) loadAdsc();
+  if(!ADSC||ADSC.err) return base + `<div class="panel"><div class="panel-h"><h2>Ads connections</h2></div><p class="muted">${ADSC?"Could not load.":"Loading…"}</p></div>`;
+  const m=(ADSC.status||{}).meta; const res=m&&m.result?Object.entries(m.result).map(([b,v])=>`${b}: ${v==="ok"?"✅ working":"⚠️ "+esc(v)}`).join(" · "):"";
+  return base + `<div class="panel" id="adsc"><div class="panel-h"><div><h2>Ads connections</h2><span class="muted" style="font-size:.82rem">Connect once; the Ads page then fills in by itself (Meta every 3 hours, Google every hour).</span></div></div>
+    <h3 style="margin:6px 0">1 · Meta (Facebook / Instagram)</h3>
+    <p class="muted" style="font-size:.84rem;margin:0 0 8px">${ADSC.tokenSet?`Token saved (…${esc(ADSC.tokenEnd)}). ${m?`Last update ${dtShort(m.at)} — ${res}`:""}`:"Not connected."}</p>
+    <form id="adscf" class="grid2" style="gap:12px">
+      <div class="field"><label for="ac-a">AAJII ad account ID</label><input id="ac-a" placeholder="act_1234567890" value="${esc(ADSC.accounts.AAJII||"")}"></div>
+      <div class="field"><label for="ac-g">GharBanow ad account ID</label><input id="ac-g" placeholder="act_9876543210" value="${esc(ADSC.accounts.GHARBANOW||"")}"></div>
+      <div class="field full"><label for="ac-t">${ADSC.tokenSet?"Replace access token (leave empty to keep)":"System user access token"}</label><input id="ac-t" type="password" autocomplete="off" placeholder="EAAG…"></div>
+      <div class="actions full">${ADSC.tokenSet?`<button type="button" class="btn" data-act="adscRemove">Remove token</button>`:""}<button class="btn primary">Save &amp; test</button></div></form>
+    <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">How to get the token (one time, 10 minutes)</summary><ol style="font-size:.86rem;line-height:1.6">
+      <li>Go to <b>developers.facebook.com → My Apps → Create app</b> → type <b>Business</b> → connect it to the AAJII business portfolio.</li>
+      <li>In <b>business.facebook.com → Settings → Users → System users</b> → <b>Add</b> (role Admin).</li>
+      <li>Click the system user → <b>Assign assets → Ad accounts</b> → tick both ad accounts → <b>View performance</b>.</li>
+      <li>Click <b>Generate new token</b> → choose the app → tick <b>ads_read</b> → <b>Never expire</b> → Generate → copy.</li>
+      <li>Paste it above with the two ad account IDs (Ads Manager → account menu shows "act_…" / the number in the URL) → Save &amp; test.</li></ol></details>
+    <h3 style="margin:16px 0 6px">2 · Google Ads</h3>
+    <p class="muted" style="font-size:.84rem;margin:0 0 8px">In each Google Ads account: <b>Tools → Bulk actions → Scripts → +</b> → paste the script for that brand → <b>Authorize</b> → <b>Run</b> once → set <b>Frequency: Hourly</b>.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-act="adscCopy" data-id="AAJII">Copy script · AAJII</button><button class="btn" data-act="adscCopy" data-id="GHARBANOW">Copy script · GharBanow</button></div>
+    <h3 style="margin:16px 0 6px">3 · ChatGPT Ads</h3>
+    <p class="muted" style="font-size:.84rem;margin:0">For now, Marketing types the monthly ChatGPT spend in Ads → Update spend. Leads from ChatGPT ads are counted automatically by Source.</p></div>`; };
+document.addEventListener("submit", async e=>{ if(e.target.id!=="adscf") return; e.preventDefault();
+  toast("Saving and testing…");
+  try{ const r=await window.aajiiApi("adsconfig",{method:"POST",body:JSON.stringify({accounts:{AAJII:$("#ac-a").value.trim(),GHARBANOW:$("#ac-g").value.trim()},token:$("#ac-t").value.trim()})});
+    ADSC=r; const t=r.test; toast(!t?"Saved (no token yet)":t.ok?"Meta connected ✓":"Saved — Meta said: "+Object.values(t.result||{}).join(" / ")); log("Ads connections updated"); if(window.aajiiSyncNow) window.aajiiSyncNow(); render(); }
+  catch(err){ toast(err.message); } });
+Object.assign(ACTS,{
+  adscRemove: async ()=>{ if(!confirm("Remove the Meta token? Automatic Meta numbers stop.")) return; ADSC=await window.aajiiApi("adsconfig",{method:"POST",body:JSON.stringify({removeToken:true})}); toast("Token removed"); render(); },
+  adscCopy: async b=>{ try{ await navigator.clipboard.writeText(ADSC.googleScript[b]); toast(`Google Ads script for ${b} copied`); }catch(_){ toast("Copy failed"); } } });
 /* ===================== FOUNDER HOME (business view) ===================== */
 const _dashAll = VIEWS.dashboard;
 VIEWS.dashboard = () => {

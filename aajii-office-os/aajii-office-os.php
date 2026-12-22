@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 2.3.1
+ * Version: 2.4.0
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,11 +11,12 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '2.3.1' );
+define( 'AAJII_OS_VER', '2.4.0' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
 require_once AAJII_OS_DIR . 'join.php';
+require_once AAJII_OS_DIR . 'ads.php';
 
 /* ------------------------------------------------------------------ */
 /*  Storage: one table of JSON documents (collection + id)             */
@@ -53,7 +54,7 @@ function aajii_os_install() {
 register_activation_hook( __FILE__, 'aajii_os_install' );
 
 register_deactivation_hook( __FILE__, function () {
-	wp_clear_scheduled_hook( 'aajii_os_daily_report' );
+	wp_clear_scheduled_hook( 'aajii_os_daily_report' ); wp_clear_scheduled_hook( 'aajii_os_ads_fetch' );
 	flush_rewrite_rules();
 } );
 
@@ -244,7 +245,7 @@ function aajii_os_rest_sync( WP_REST_Request $r ) {
 	$adsok = aajii_os_can_see( 'ads' );
 	foreach ( (array) $rows as $row ) {
 		if ( 'joins' === $row['col'] && ! $tadm ) { continue; }
-		if ( 'adspend' === $row['col'] && ! $adsok ) { continue; }
+		if ( ( 'adspend' === $row['col'] || 'adsdata' === $row['col'] ) && ! $adsok ) { continue; }
 		if ( 'leads' === $row['col'] && ! $leads ) { continue; } // leads only for the roles allowed in Settings → Who sees what
 		$docs[] = array( 'c' => $row['col'], 'id' => $row['id'], 'u' => (int) $row['updated'], 'x' => (int) $row['deleted'], 'd' => $row['deleted'] ? null : json_decode( $row['data'] ) );
 	}
@@ -267,7 +268,7 @@ function aajii_os_rest_write( WP_REST_Request $r ) {
 		if ( ! aajii_os_valid_key( $col ) || ! aajii_os_valid_key( $id ) || ! in_array( $kind, array( 'set', 'update', 'delete' ), true ) ) {
 			return new WP_Error( 'bad_op', 'Invalid write', array( 'status' => 400 ) );
 		}
-		if ( 'joins' === $col ) { return new WP_Error( 'forbidden', 'Use Approve / Reject', array( 'status' => 403 ) ); }
+		if ( 'joins' === $col || 'adsdata' === $col ) { return new WP_Error( 'forbidden', 'This is filled automatically', array( 'status' => 403 ) ); }
 		if ( 'adspend' === $col && ! aajii_os_can_see( 'ads' ) ) { return new WP_Error( 'forbidden', 'Only Marketing can update ad spend', array( 'status' => 403 ) ); }
 		if ( 'staff' === $col && ! $founder && aajii_os_is_team_admin() ) {
 			$cur = aajii_os_get( 'staff', $id );
