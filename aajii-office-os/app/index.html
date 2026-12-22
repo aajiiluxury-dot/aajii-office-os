@@ -2440,6 +2440,7 @@ function adscPanel(){ if(!ADSC) loadAdsc();
       <li>Click the system user → <b>Assign assets → Ad accounts</b> → tick both ad accounts → <b>View performance</b>.</li>
       <li>Click <b>Generate new token</b> → choose the app → tick <b>ads_read</b> → <b>Never expire</b> → Generate → copy.</li>
       <li>Paste it above with the two ad account IDs (Ads Manager → account menu shows "act_…" / the number in the URL) → Save &amp; test.</li></ol></details>
+    <p class="muted" style="font-size:.84rem;margin:10px 0 6px"><b>No developer account?</b> Send Meta numbers through Make.com instead (no token needed). In Make's last step (HTTP), use this link: <button class="btn sm" data-act="adscCopyUrl">Copy Make / webhook link</button></p>
     <h3 style="margin:16px 0 6px">2 · Google Ads</h3>
     <p class="muted" style="font-size:.84rem;margin:0 0 8px">In each Google Ads account: <b>Tools → Bulk actions → Scripts → +</b> → paste the script for that brand → <b>Authorize</b> → <b>Run</b> once → set <b>Frequency: Hourly</b>.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-act="adscCopy" data-id="AAJII">Copy script · AAJII</button><button class="btn" data-act="adscCopy" data-id="GHARBANOW">Copy script · GharBanow</button></div>
@@ -2456,6 +2457,7 @@ document.addEventListener("submit", async e=>{ if(e.target.id!=="adscf") return;
   catch(err){ toast(err.message); } });
 Object.assign(ACTS,{
   adscRemove: async ()=>{ if(!confirm("Remove the Meta token? Automatic Meta numbers stop.")) return; ADSC=await window.aajiiApi("adsconfig",{method:"POST",body:JSON.stringify({removeToken:true})}); toast("Token removed"); render(); },
+  adscCopyUrl: async ()=>{ try{ await navigator.clipboard.writeText(ADSC.googleUrl); toast("Link copied — keep it private"); }catch(_){ toast("Copy failed"); } },
   adscCopy: async b=>{ try{ await navigator.clipboard.writeText(ADSC.googleScript[b]); toast(`Google Ads script for ${b} copied`); }catch(_){ toast("Copy failed"); } } });
 /* ===================== FOUNDER HOME (business view) ===================== */
 const _dashAll = VIEWS.dashboard;

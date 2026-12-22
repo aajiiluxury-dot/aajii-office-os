@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.4.3
+- Meta numbers can also arrive from Make.com (no Meta developer account needed): account + campaigns + daily, posted to the ads webhook link (Ads connections → Copy Make / webhook link).
+
 ## 2.4.2
 - Ads connections also at the bottom of the Ads page (founder and admin).
 

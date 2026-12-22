@@ -128,6 +128,7 @@ function aajii_os_rest_adsin( WP_REST_Request $r ) {
 	$p        = $r->get_json_params(); $p = is_array( $p ) ? $p : array();
 	$brand    = in_array( $p['brand'] ?? '', array( 'AAJII', 'GHARBANOW' ), true ) ? $p['brand'] : 'AAJII';
 	$platform = in_array( $p['platform'] ?? '', array( 'google', 'chatgpt' ), true ) ? $p['platform'] : 'google';
+	if ( 'meta' === ( $p['platform'] ?? '' ) && isset( $p['account'] ) ) { return aajii_os_adsin_meta( $brand, $p, $c ); }
 	$mk       = preg_match( '/^\d{4}-\d{2}$/', (string) ( $p['month'] ?? '' ) ) ? $p['month'] : wp_date( 'Y-m' );
 	$s        = (array) ( $p['summary'] ?? array() );
 	$num      = function ( $v ) { return is_numeric( $v ) ? $v + 0 : 0; };
@@ -169,4 +170,30 @@ function main() {
   Logger.log('Office OS: ' + res.getResponseCode() + ' ' + res.getContentText());
 }
 JS;
+}
+
+/** Meta numbers forwarded raw by Make.com (Facebook Ads "Make an API Call" → Transform to JSON → HTTP). */
+function aajii_os_adsin_meta( $brand, $p, $c ) {
+	$dec = function ( $v ) { if ( is_string( $v ) ) { $v = json_decode( $v, true ); } return is_array( $v ) ? $v : array(); };
+	$acc   = $dec( $p['account'] ?? array() );
+	$daily = $dec( $p['daily'] ?? array() );
+	$mk    = wp_date( 'Y-m' );
+	$r     = $acc['insights']['data'][0] ?? array();
+	list( $leads, $conv ) = aajii_os_meta_actions( $r );
+	$summary = array( 'spend' => (float) ( $r['spend'] ?? 0 ), 'impressions' => (int) ( $r['impressions'] ?? 0 ), 'reach' => (int) ( $r['reach'] ?? 0 ), 'clicks' => (int) ( $r['clicks'] ?? 0 ), 'leads' => $leads, 'conversations' => $conv );
+	$summary['ctr'] = $summary['impressions'] ? $summary['clicks'] / $summary['impressions'] * 100 : 0;
+	$summary['cpc'] = $summary['clicks'] ? $summary['spend'] / $summary['clicks'] : 0;
+	$summary['cpm'] = $summary['impressions'] ? $summary['spend'] / $summary['impressions'] * 1000 : 0;
+	$camps = array();
+	foreach ( (array) ( $acc['campaigns']['data'] ?? array() ) as $x ) {
+		$i = $x['insights']['data'][0] ?? null; if ( ! $i ) { continue; }
+		list( $l, $cv ) = aajii_os_meta_actions( $i ); $sp = (float) ( $i['spend'] ?? 0 );
+		$camps[] = array( 'id' => (string) ( $x['id'] ?? '' ), 'name' => mb_substr( sanitize_text_field( (string) ( $x['name'] ?? '' ) ), 0, 120 ), 'status' => sanitize_text_field( (string) ( $x['effective_status'] ?? '' ) ), 'spend' => $sp, 'impr' => (int) ( $i['impressions'] ?? 0 ), 'reach' => (int) ( $i['reach'] ?? 0 ), 'clicks' => (int) ( $i['clicks'] ?? 0 ), 'ctr' => (float) ( $i['ctr'] ?? 0 ), 'leads' => $l, 'conv' => $cv, 'cpl' => $l ? round( $sp / $l ) : null );
+	}
+	$days = array();
+	foreach ( (array) ( $daily['data'] ?? array() ) as $x ) { list( $l ) = aajii_os_meta_actions( $x ); $days[] = array( 'd' => substr( (string) ( $x['date_start'] ?? '' ), 0, 10 ), 'spend' => (float) ( $x['spend'] ?? 0 ), 'clicks' => (int) ( $x['clicks'] ?? 0 ), 'impr' => (int) ( $x['impressions'] ?? 0 ), 'leads' => $l ); }
+	aajii_os_put( 'adsdata', "{$brand}_meta_{$mk}", array( 'brand' => $brand, 'platform' => 'meta', 'month' => $mk, 'currency' => sanitize_text_field( (string) ( $acc['currency'] ?? 'INR' ) ), 'summary' => $summary, 'daily' => $days, 'campaigns' => $camps, 'fetchedAt' => aajii_os_ms(), 'via' => 'make' ) );
+	aajii_os_put_spend( $brand, 'meta', $mk, $summary['spend'] );
+	$c['status']['meta_' . $brand] = array( 'at' => aajii_os_ms(), 'via' => 'make' ); aajii_os_ads_save( $c );
+	return array( 'ok' => true, 'spend' => $summary['spend'], 'campaigns' => count( $camps ) );
 }
