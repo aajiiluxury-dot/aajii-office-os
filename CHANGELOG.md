@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.4.4
+- Make.com: also accepts Facebook Insights Get Insights rows (campaign rows and daily rows) sent through Array aggregator + Transform to JSON.
+
 ## 2.4.3
 - Meta numbers can also arrive from Make.com (no Meta developer account needed): account + campaigns + daily, posted to the ads webhook link (Ads connections → Copy Make / webhook link).
 

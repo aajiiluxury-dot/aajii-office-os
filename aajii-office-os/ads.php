@@ -129,6 +129,7 @@ function aajii_os_rest_adsin( WP_REST_Request $r ) {
 	$brand    = in_array( $p['brand'] ?? '', array( 'AAJII', 'GHARBANOW' ), true ) ? $p['brand'] : 'AAJII';
 	$platform = in_array( $p['platform'] ?? '', array( 'google', 'chatgpt' ), true ) ? $p['platform'] : 'google';
 	if ( 'meta' === ( $p['platform'] ?? '' ) && isset( $p['account'] ) ) { return aajii_os_adsin_meta( $brand, $p, $c ); }
+	if ( 'meta' === ( $p['platform'] ?? '' ) && ( isset( $p['rows'] ) || isset( $p['days'] ) ) ) { return aajii_os_adsin_meta_rows( $brand, $p, $c ); }
 	$mk       = preg_match( '/^\d{4}-\d{2}$/', (string) ( $p['month'] ?? '' ) ) ? $p['month'] : wp_date( 'Y-m' );
 	$s        = (array) ( $p['summary'] ?? array() );
 	$num      = function ( $v ) { return is_numeric( $v ) ? $v + 0 : 0; };
@@ -196,4 +197,32 @@ function aajii_os_adsin_meta( $brand, $p, $c ) {
 	aajii_os_put_spend( $brand, 'meta', $mk, $summary['spend'] );
 	$c['status']['meta_' . $brand] = array( 'at' => aajii_os_ms(), 'via' => 'make' ); aajii_os_ads_save( $c );
 	return array( 'ok' => true, 'spend' => $summary['spend'], 'campaigns' => count( $camps ) );
+}
+
+/** Meta rows from Make.com "Facebook Insights → Get Insights" (+ Array aggregator → Transform to JSON). Campaign rows and/or daily rows; each part may arrive alone. */
+function aajii_os_adsin_meta_rows( $brand, $p, $c ) {
+	$dec = function ( $v ) { if ( is_string( $v ) ) { $v = json_decode( $v, true ); } if ( isset( $v['array'] ) && is_array( $v['array'] ) ) { $v = $v['array']; } return is_array( $v ) ? array_values( $v ) : array(); };
+	$flat = function ( $x ) { return isset( $x['data'] ) && is_array( $x['data'] ) && isset( $x['data'][0] ) ? $x['data'][0] : $x; };
+	$mk  = wp_date( 'Y-m' ); $id = "{$brand}_meta_{$mk}";
+	$doc = aajii_os_get( 'adsdata', $id ); $doc = is_array( $doc ) ? $doc : array( 'brand' => $brand, 'platform' => 'meta', 'month' => $mk, 'currency' => 'INR', 'summary' => array(), 'daily' => array(), 'campaigns' => array() );
+	if ( isset( $p['rows'] ) ) {
+		$camps = array(); $sum = array( 'spend' => 0, 'impressions' => 0, 'reach' => 0, 'clicks' => 0, 'leads' => 0, 'conversations' => 0 );
+		foreach ( $dec( $p['rows'] ) as $x ) {
+			$x = $flat( (array) $x ); list( $l, $cv ) = aajii_os_meta_actions( $x ); $sp = (float) ( $x['spend'] ?? 0 );
+			$camps[] = array( 'id' => (string) ( $x['campaign_id'] ?? '' ), 'name' => mb_substr( sanitize_text_field( (string) ( $x['campaign_name'] ?? ( $x['name'] ?? 'Campaign' ) ) ), 0, 120 ), 'status' => '', 'spend' => $sp, 'impr' => (int) ( $x['impressions'] ?? 0 ), 'reach' => (int) ( $x['reach'] ?? 0 ), 'clicks' => (int) ( $x['clicks'] ?? 0 ), 'ctr' => (float) ( $x['ctr'] ?? 0 ), 'leads' => $l, 'conv' => $cv, 'cpl' => $l ? round( $sp / $l ) : null );
+			$sum['spend'] += $sp; $sum['impressions'] += (int) ( $x['impressions'] ?? 0 ); $sum['reach'] += (int) ( $x['reach'] ?? 0 ); $sum['clicks'] += (int) ( $x['clicks'] ?? 0 ); $sum['leads'] += $l; $sum['conversations'] += $cv;
+		}
+		$sum['ctr'] = $sum['impressions'] ? $sum['clicks'] / $sum['impressions'] * 100 : 0; $sum['cpc'] = $sum['clicks'] ? $sum['spend'] / $sum['clicks'] : 0; $sum['cpm'] = $sum['impressions'] ? $sum['spend'] / $sum['impressions'] * 1000 : 0;
+		$doc['campaigns'] = $camps; $doc['summary'] = $sum;
+		aajii_os_put_spend( $brand, 'meta', $mk, $sum['spend'] );
+	}
+	if ( isset( $p['days'] ) ) {
+		$days = array();
+		foreach ( $dec( $p['days'] ) as $x ) { $x = $flat( (array) $x ); list( $l ) = aajii_os_meta_actions( $x ); $days[] = array( 'd' => substr( (string) ( $x['date_start'] ?? '' ), 0, 10 ), 'spend' => (float) ( $x['spend'] ?? 0 ), 'clicks' => (int) ( $x['clicks'] ?? 0 ), 'impr' => (int) ( $x['impressions'] ?? 0 ), 'leads' => $l ); }
+		usort( $days, function ( $a, $b ) { return strcmp( $a['d'], $b['d'] ); } );
+		$doc['daily'] = $days;
+	}
+	$doc['fetchedAt'] = aajii_os_ms(); $doc['via'] = 'make';
+	aajii_os_put( 'adsdata', $id, $doc );
+	return array( 'ok' => true, 'campaigns' => count( $doc['campaigns'] ), 'days' => count( $doc['daily'] ), 'spend' => $doc['summary']['spend'] ?? 0 );
 }
