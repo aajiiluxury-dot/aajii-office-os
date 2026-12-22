@@ -986,7 +986,7 @@ function myTasksPanel(){
   const doneToday=S.tasks.filter(t=>t.assignee===ME.id && t.status==="done" && t.doneAt && dayKey(t.doneAt)===dayKey()).length;
   return `<section class="panel"><div class="panel-h"><h2>My tasks</h2><span class="muted" style="font-size:.8rem">${mine.length} open${doneToday?` · ${doneToday} done today`:""}</span></div>
     <form id="mtq" style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap"><input id="mtq-t" placeholder="Add a task for myself…" aria-label="New task" style="flex:1;min-width:180px" maxlength="200"><input id="mtq-d" type="date" aria-label="Due date" style="width:auto"><button class="btn primary">Add</button></form>
-    <div class="list">${mine.length?mine.slice(0,12).map(taskRow).join(""):`<div class="empty">No open tasks. Add your own above; tasks given to you also appear here.</div>`}</div>
+    <div class="list">${mine.length?mine.slice(0,12).map(t=>`<div style="display:flex;align-items:center;gap:6px"><button class="btn sm" data-act="${ownTask(t)?"quickDone":"openTask"}" data-id="${t.id}" title="${ownTask(t)?"Mark done":"Open to finish (proof needed)"}" aria-label="Mark ${esc(t.title)} done" style="min-width:38px">✓</button><div style="flex:1;min-width:0">${taskRow(t)}</div>${canDelTask(t)?`<button class="btn sm" data-act="delTask" data-id="${t.id}" title="Delete task" aria-label="Delete ${esc(t.title)}" style="color:var(--bad)">🗑</button>`:""}</div>`).join(""):`<div class="empty">No open tasks. Add your own above; tasks given to you also appear here.</div>`}</div>
     ${mine.length>12?`<a href="#tasks" class="muted" style="font-size:.8rem">All ${mine.length} tasks →</a>`:""}</section>`;
 }
 document.addEventListener("submit", async e=>{ if(e.target.id!=="mtq") return; e.preventDefault();
@@ -994,6 +994,8 @@ document.addEventListener("submit", async e=>{ if(e.target.id!=="mtq") return; e
   const d=$("#mtq-d").value; const due=d?new Date(d+"T19:00").getTime():null;
   await Data.add("tasks",{brand:BRAND_CUR(),title,assignee:ME.id,by:ME.id,due,status:"open",createdAt:now(),personal:true});
   toast("Task added"); render(); });
+const canDelTask = t => !!ME && (isHead() || isAdmin() || t.by===ME.id);
+const ownTask = t => t.by===t.assignee;
 function taskRow(t){
   const late=taskLate(t), job=S.jobs.find(j=>j.id===t.jobId);
   const st = t.status==="done" ? (late?`<span class="pill warn">Done late</span>`:`<span class="pill good">Done on time</span>`) : late?`<span class="pill bad">Overdue</span>`:`<span class="pill">Open</span>`;
@@ -1028,8 +1030,8 @@ function openTask(id){
     <div style="display:flex;gap:8px;flex-wrap:wrap">${taskRow(t).match(/<span class="pill[^"]*">[^<]*<\/span>$/)?.[0]||""}</div>
     <div class="kv"><div><span class="label">Assigned to</span>${esc(nameOf(t.assignee))}</div><div><span class="label">By</span>${esc(nameOf(t.by))}</div><div><span class="label">Deadline</span>${dtShort(t.due)}</div>${t.doneAt?`<div><span class="label">Done at</span>${dtShort(t.doneAt)}</div>`:""}</div>
     ${t.proof?`<div><span class="label">Proof</span><p style="margin:2px 0 0">${esc(t.proof)}</p></div>`:""}
-    ${t.status!=="done"&&(mine||isHead())?`<form class="form" id="df"><div class="field full"><label for="d-proof">Proof of work (required)</label><textarea id="d-proof" required placeholder="What was done, and where the photo or file was sent"></textarea></div><div class="actions full">${isHead()?`<button type="button" class="btn danger" data-act="delTask" data-id="${t.id}">Delete task</button>`:""}<button class="btn primary">Mark done</button></div></form>`:""}
-    ${t.status==="done"&&isHead()?`<div class="actions"><button class="btn" data-act="reopenTask" data-id="${t.id}">Reopen</button></div>`:""}
+    ${t.status!=="done"&&(mine||isHead())?`<form class="form" id="df"><div class="field full"><label for="d-proof">${ownTask(t)?"Note (optional)":"Proof of work (required)"}</label><textarea id="d-proof" ${ownTask(t)?"":"required"} placeholder="${ownTask(t)?"Anything to remember":"What was done, and where the photo or file was sent"}"></textarea></div><div class="actions full">${canDelTask(t)?`<button type="button" class="btn danger" data-act="delTask" data-id="${t.id}">Delete task</button>`:""}<button class="btn primary">Mark done</button></div></form>`:""}
+    ${t.status==="done"&&(isHead()||canDelTask(t))?`<div class="actions">${canDelTask(t)?`<button class="btn danger" data-act="delTask" data-id="${t.id}">Delete task</button>`:""}${isHead()||t.assignee===ME.id?`<button class="btn" data-act="reopenTask" data-id="${t.id}">Reopen</button>`:""}</div>`:""}
   `, ()=>{ const f=$("#df"); if(f) f.onsubmit=async e=>{ e.preventDefault(); const at=now(); await Data.upd("tasks",t.id,{status:"done",doneAt:at,proof:$("#d-proof").value.trim()});
       log(`${ME.name} finished: ${t.title}${t.due&&at>t.due?" (late)":""}`, t.due&&at>t.due?"warn":"good", t.brand); closeModal(); toast("Task done"); }; });
 }
@@ -1197,7 +1199,7 @@ const ACTS = {
   checkIn: async ()=>{ const t=now(), mine=ME.inTime||settings().inTime; const late=(new Date(t).getHours()*60+new Date(t).getMinutes())>parseHM(mine)+10;
     await Data.set("attendance",ME.id+"_"+dayKey(),{staffId:ME.id,date:dayKey(),inAt:t,late,where:"Office"}); log(`${ME.name} checked in at office${late?" (late)":""}`, late?"warn":"good"); toast("Checked in"); },
   checkOut: async ()=>{ await Data.upd("attendance",ME.id+"_"+dayKey(),{outAt:now()}); log(`${ME.name} checked out`); toast("Checked out"); },
-  delTask: async id=>{ const t=S.tasks.find(x=>x.id===id); await Data.del("tasks",id); log(`Deleted task: ${t.title}`,"bad",t.brand); closeModal(); toast("Task deleted"); },
+  delTask: async id=>{ const t=S.tasks.find(x=>x.id===id); if(!t) return; if(!confirm(`Delete task "${t.title}"?`)) return; await Data.del("tasks",id); log(`Deleted task: ${t.title}`,"bad",t.brand); closeModal(); toast("Task deleted"); },
   reopenTask: async id=>{ await Data.upd("tasks",id,{status:"open",doneAt:null}); closeModal(); toast("Task reopened"); },
 };
 
@@ -2436,6 +2438,7 @@ VIEWS.dashboard = () => {
 
 /* ===================== DELETE LEAD (one confirm) ===================== */
 Object.assign(ACTS,{
+  quickDone: async id=>{ const t=S.tasks.find(x=>x.id===id); if(!t) return; const at=now(); await Data.upd("tasks",id,{status:"done",doneAt:at}); toast("Done ✓"); render(); },
   leadDel: async id=>{ const l=S.leads.find(x=>x.id===id); if(!l) return;
     if(!confirm(`Delete lead "${l.name||l.phone||"(no name)"}"? This cannot be undone.`)) return;
     try{ await Data.del("leads",id); log(`Lead deleted: ${l.name||l.phone} (${l.source||""})`,"bad",l.brand); if(modalOpen) closeModal(); toast("Lead deleted"); render(); }

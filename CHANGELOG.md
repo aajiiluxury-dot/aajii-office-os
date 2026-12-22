@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.1
+- My tasks: ✓ marks your own task done in one tap; 🗑 deletes a task (one confirmation).
+- Delete task: the person who created it, admins and heads. Own tasks need no proof to finish; tasks from others still need proof.
+
 ## 2.3.0 — upload files
 - Files → Add file: Upload from computer / phone (pick several or drag and drop, with progress) or Paste a link.
 - Uploaded files are private: stored in a locked folder, opened only through the Office OS by logged-in team members (logged-out = login page).
