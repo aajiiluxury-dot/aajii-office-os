@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.4.6
+- Ads: data sent from Make now marks Meta as connected (shows "Updated …" instead of "Not connected yet").
+
 ## 2.4.5
 - Lead sheet script now sends new leads every 1 minute (was 5) so sales can call faster.
 

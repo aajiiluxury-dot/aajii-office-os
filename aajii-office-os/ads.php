@@ -224,5 +224,6 @@ function aajii_os_adsin_meta_rows( $brand, $p, $c ) {
 	}
 	$doc['fetchedAt'] = aajii_os_ms(); $doc['via'] = 'make';
 	aajii_os_put( 'adsdata', $id, $doc );
+	$c['status'][ 'meta_' . $brand ] = array( 'at' => aajii_os_ms(), 'via' => 'make' ); aajii_os_ads_save( $c );
 	return array( 'ok' => true, 'campaigns' => count( $doc['campaigns'] ), 'days' => count( $doc['daily'] ), 'spend' => $doc['summary']['spend'] ?? 0 );
 }
