@@ -2426,13 +2426,13 @@ function loadAdsc(){ if(adscBusy||!window.aajiiApi) return; adscBusy=true; windo
 const _teamAds = VIEWS.team;
 VIEWS.team = () => { const base=_teamAds(); if(!isAdmin()&&!isFounder()) return base; if(!ADSC) loadAdsc();
   if(!ADSC||ADSC.err) return base + `<div class="panel"><div class="panel-h"><h2>Ads connections</h2></div><p class="muted">${ADSC?"Could not load.":"Loading…"}</p></div>`;
-  const m=(ADSC.status||{}).meta; const res=m&&m.result?Object.entries(m.result).map(([b,v])=>`${b}: ${v==="ok"?"✅ working":"⚠️ "+esc(v)}`).join(" · "):"";
+  const m=(ADSC.status||{}).meta; const res=m&&m.result?Object.entries(m.result).map(([b,v])=>`${b}: ${String(v).startsWith("ok")?"✅ "+esc(v==='ok'?'working':v):"⚠️ "+esc(v)}`).join(" · "):"";
   return base + `<div class="panel" id="adsc"><div class="panel-h"><div><h2>Ads connections</h2><span class="muted" style="font-size:.82rem">Connect once; the Ads page then fills in by itself (Meta every 3 hours, Google every hour).</span></div></div>
     <h3 style="margin:6px 0">1 · Meta (Facebook / Instagram)</h3>
     <p class="muted" style="font-size:.84rem;margin:0 0 8px">${ADSC.tokenSet?`Token saved (…${esc(ADSC.tokenEnd)}). ${m?`Last update ${dtShort(m.at)} — ${res}`:""}`:"Not connected."}</p>
     <form id="adscf" class="grid2" style="gap:12px">
-      <div class="field"><label for="ac-a">AAJII ad account ID</label><input id="ac-a" placeholder="act_1234567890" value="${esc(ADSC.accounts.AAJII||"")}"></div>
-      <div class="field"><label for="ac-g">GharBanow ad account ID</label><input id="ac-g" placeholder="act_9876543210" value="${esc(ADSC.accounts.GHARBANOW||"")}"></div>
+      <div class="field"><label for="ac-a">AAJII ad account IDs (comma between several)</label><input id="ac-a" placeholder="act_123, act_456" value="${esc(ADSC.accounts.AAJII||"")}"></div>
+      <div class="field"><label for="ac-g">GharBanow ad account IDs (comma between several)</label><input id="ac-g" placeholder="act_789" value="${esc(ADSC.accounts.GHARBANOW||"")}"></div>
       <div class="field full"><label for="ac-t">${ADSC.tokenSet?"Replace access token (leave empty to keep)":"System user access token"}</label><input id="ac-t" type="password" autocomplete="off" placeholder="EAAG…"></div>
       <div class="actions full">${ADSC.tokenSet?`<button type="button" class="btn" data-act="adscRemove">Remove token</button>`:""}<button class="btn primary">Save &amp; test</button></div></form>
     <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">How to get the token (one time, 10 minutes)</summary><ol style="font-size:.86rem;line-height:1.6">

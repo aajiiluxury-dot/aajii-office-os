@@ -48,35 +48,45 @@ function aajii_os_meta_fetch() {
 	if ( ! $c['meta_token'] ) { return array( 'ok' => false, 'msg' => 'No Meta token yet' ); }
 	$mk  = wp_date( 'Y-m' );
 	$out = array();
-	foreach ( $c['meta_accounts'] as $brand => $act ) {
-		$act = trim( (string) $act ); if ( '' === $act ) { continue; }
-		$act = 0 === strpos( $act, 'act_' ) ? $act : 'act_' . preg_replace( '/\D/', '', $act );
-		$base = array( 'fields' => 'spend,impressions,reach,clicks,ctr,cpc,cpm,actions,account_currency', 'date_preset' => 'this_month', 'level' => 'account' );
-		$sum  = aajii_os_meta_get( "$act/insights", $base, $c['meta_token'], $c['ver'] );
-		if ( is_wp_error( $sum ) ) { $out[ $brand ] = $sum->get_error_message(); continue; }
-		$r = $sum['data'][0] ?? array();
-		list( $leads, $conv ) = aajii_os_meta_actions( $r );
-		$summary = array( 'spend' => (float) ( $r['spend'] ?? 0 ), 'impressions' => (int) ( $r['impressions'] ?? 0 ), 'reach' => (int) ( $r['reach'] ?? 0 ), 'clicks' => (int) ( $r['clicks'] ?? 0 ), 'ctr' => (float) ( $r['ctr'] ?? 0 ), 'cpc' => (float) ( $r['cpc'] ?? 0 ), 'cpm' => (float) ( $r['cpm'] ?? 0 ), 'leads' => $leads, 'conversations' => $conv );
-		$daily = array();
-		$d = aajii_os_meta_get( "$act/insights", array( 'fields' => 'spend,impressions,clicks,actions', 'date_preset' => 'last_30d', 'time_increment' => 1, 'level' => 'account', 'limit' => 40 ), $c['meta_token'], $c['ver'] );
-		if ( ! is_wp_error( $d ) ) { foreach ( (array) ( $d['data'] ?? array() ) as $x ) { list( $l ) = aajii_os_meta_actions( $x ); $daily[] = array( 'd' => $x['date_start'], 'spend' => (float) ( $x['spend'] ?? 0 ), 'clicks' => (int) ( $x['clicks'] ?? 0 ), 'impr' => (int) ( $x['impressions'] ?? 0 ), 'leads' => $l ); } }
-		$camps = array(); $status = array();
-		$st = aajii_os_meta_get( "$act/campaigns", array( 'fields' => 'id,name,effective_status,daily_budget,lifetime_budget', 'limit' => 200 ), $c['meta_token'], $c['ver'] );
-		if ( ! is_wp_error( $st ) ) { foreach ( (array) ( $st['data'] ?? array() ) as $x ) { $status[ $x['id'] ] = array( $x['effective_status'] ?? '', isset( $x['daily_budget'] ) ? (float) $x['daily_budget'] / 100 : null ); } }
-		$cp = aajii_os_meta_get( "$act/insights", array( 'fields' => 'campaign_id,campaign_name,spend,impressions,reach,clicks,ctr,actions', 'date_preset' => 'this_month', 'level' => 'campaign', 'limit' => 200 ), $c['meta_token'], $c['ver'] );
-		if ( ! is_wp_error( $cp ) ) {
-			foreach ( (array) ( $cp['data'] ?? array() ) as $x ) {
-				list( $l, $cv ) = aajii_os_meta_actions( $x ); $sp = (float) ( $x['spend'] ?? 0 );
-				$camps[] = array( 'id' => $x['campaign_id'], 'name' => $x['campaign_name'], 'status' => $status[ $x['campaign_id'] ][0] ?? '', 'budget' => $status[ $x['campaign_id'] ][1] ?? null, 'spend' => $sp, 'impr' => (int) ( $x['impressions'] ?? 0 ), 'reach' => (int) ( $x['reach'] ?? 0 ), 'clicks' => (int) ( $x['clicks'] ?? 0 ), 'ctr' => (float) ( $x['ctr'] ?? 0 ), 'leads' => $l, 'conv' => $cv, 'cpl' => $l ? round( $sp / $l ) : null );
+	foreach ( $c['meta_accounts'] as $brand => $acts ) {
+		$list = array_filter( array_map( 'trim', explode( ',', (string) $acts ) ) );
+		if ( ! $list ) { continue; }
+		$summary = array( 'spend' => 0, 'impressions' => 0, 'reach' => 0, 'clicks' => 0, 'leads' => 0, 'conversations' => 0 );
+		$days = array(); $camps = array(); $errs = array(); $cur = 'INR';
+		foreach ( $list as $act ) {
+			$act = 0 === strpos( $act, 'act_' ) ? $act : 'act_' . preg_replace( '/\D/', '', $act );
+			$sum = aajii_os_meta_get( "$act/insights", array( 'fields' => 'spend,impressions,reach,clicks,actions,account_currency', 'date_preset' => 'this_month', 'level' => 'account' ), $c['meta_token'], $c['ver'] );
+			if ( is_wp_error( $sum ) ) { $errs[] = $act . ': ' . $sum->get_error_message(); continue; }
+			$r = $sum['data'][0] ?? array();
+			list( $leads, $conv ) = aajii_os_meta_actions( $r );
+			$cur = $r['account_currency'] ?? $cur;
+			$summary['spend'] += (float) ( $r['spend'] ?? 0 ); $summary['impressions'] += (int) ( $r['impressions'] ?? 0 ); $summary['reach'] += (int) ( $r['reach'] ?? 0 );
+			$summary['clicks'] += (int) ( $r['clicks'] ?? 0 ); $summary['leads'] += $leads; $summary['conversations'] += $conv;
+			$d = aajii_os_meta_get( "$act/insights", array( 'fields' => 'spend,impressions,clicks,actions', 'date_preset' => 'last_30d', 'time_increment' => 1, 'level' => 'account', 'limit' => 40 ), $c['meta_token'], $c['ver'] );
+			if ( ! is_wp_error( $d ) ) { foreach ( (array) ( $d['data'] ?? array() ) as $x ) { list( $l ) = aajii_os_meta_actions( $x ); $k = $x['date_start']; $days[ $k ] = $days[ $k ] ?? array( 'd' => $k, 'spend' => 0, 'clicks' => 0, 'impr' => 0, 'leads' => 0 ); $days[ $k ]['spend'] += (float) ( $x['spend'] ?? 0 ); $days[ $k ]['clicks'] += (int) ( $x['clicks'] ?? 0 ); $days[ $k ]['impr'] += (int) ( $x['impressions'] ?? 0 ); $days[ $k ]['leads'] += $l; } }
+			$status = array();
+			$st = aajii_os_meta_get( "$act/campaigns", array( 'fields' => 'id,name,effective_status,daily_budget', 'limit' => 200 ), $c['meta_token'], $c['ver'] );
+			if ( ! is_wp_error( $st ) ) { foreach ( (array) ( $st['data'] ?? array() ) as $x ) { $status[ $x['id'] ] = array( $x['effective_status'] ?? '', isset( $x['daily_budget'] ) ? (float) $x['daily_budget'] / 100 : null ); } }
+			$cp = aajii_os_meta_get( "$act/insights", array( 'fields' => 'campaign_id,campaign_name,spend,impressions,reach,clicks,ctr,actions', 'date_preset' => 'this_month', 'level' => 'campaign', 'limit' => 200 ), $c['meta_token'], $c['ver'] );
+			if ( ! is_wp_error( $cp ) ) {
+				foreach ( (array) ( $cp['data'] ?? array() ) as $x ) {
+					list( $l, $cv ) = aajii_os_meta_actions( $x ); $sp = (float) ( $x['spend'] ?? 0 );
+					$camps[] = array( 'id' => $x['campaign_id'], 'name' => $x['campaign_name'], 'status' => $status[ $x['campaign_id'] ][0] ?? '', 'budget' => $status[ $x['campaign_id'] ][1] ?? null, 'spend' => $sp, 'impr' => (int) ( $x['impressions'] ?? 0 ), 'reach' => (int) ( $x['reach'] ?? 0 ), 'clicks' => (int) ( $x['clicks'] ?? 0 ), 'ctr' => (float) ( $x['ctr'] ?? 0 ), 'leads' => $l, 'conv' => $cv, 'cpl' => $l ? round( $sp / $l ) : null );
+				}
 			}
 		}
-		aajii_os_put( 'adsdata', "{$brand}_meta_{$mk}", array( 'brand' => $brand, 'platform' => 'meta', 'month' => $mk, 'currency' => $r['account_currency'] ?? 'INR', 'summary' => $summary, 'daily' => $daily, 'campaigns' => $camps, 'fetchedAt' => aajii_os_ms() ) );
+		if ( $errs && count( $errs ) === count( $list ) ) { $out[ $brand ] = implode( ' | ', $errs ); continue; }
+		$summary['ctr'] = $summary['impressions'] ? $summary['clicks'] / $summary['impressions'] * 100 : 0;
+		$summary['cpc'] = $summary['clicks'] ? $summary['spend'] / $summary['clicks'] : 0;
+		$summary['cpm'] = $summary['impressions'] ? $summary['spend'] / $summary['impressions'] * 1000 : 0;
+		ksort( $days );
+		aajii_os_put( 'adsdata', "{$brand}_meta_{$mk}", array( 'brand' => $brand, 'platform' => 'meta', 'month' => $mk, 'currency' => $cur, 'summary' => $summary, 'daily' => array_values( $days ), 'campaigns' => $camps, 'fetchedAt' => aajii_os_ms() ) );
 		aajii_os_put_spend( $brand, 'meta', $mk, $summary['spend'] );
-		$out[ $brand ] = 'ok';
+		$out[ $brand ] = $errs ? 'ok (some accounts failed: ' . implode( ' | ', $errs ) . ')' : 'ok';
 	}
 	$c['status']['meta'] = array( 'at' => aajii_os_ms(), 'result' => $out );
 	aajii_os_ads_save( $c );
-	return array( 'ok' => ! in_array( false, array_map( function ( $v ) { return 'ok' === $v; }, $out ), true ) && $out, 'result' => $out );
+	return array( 'ok' => $out && ! array_filter( $out, function ( $v ) { return 0 !== strpos( $v, 'ok' ); } ), 'result' => $out );
 }
 
 add_filter( 'cron_schedules', function ( $s ) { $s['aajii_3h'] = array( 'interval' => 3 * HOUR_IN_SECONDS, 'display' => 'Every 3 hours' ); return $s; } );
@@ -95,7 +105,7 @@ function aajii_os_rest_adsconfig( WP_REST_Request $r ) {
 	$c = aajii_os_ads_cfg();
 	if ( 'POST' === $r->get_method() ) {
 		$acc = (array) $r->get_param( 'accounts' );
-		foreach ( array( 'AAJII', 'GHARBANOW' ) as $b ) { if ( isset( $acc[ $b ] ) ) { $c['meta_accounts'][ $b ] = preg_replace( '/[^0-9a-z_]/i', '', (string) $acc[ $b ] ); } }
+		foreach ( array( 'AAJII', 'GHARBANOW' ) as $b ) { if ( isset( $acc[ $b ] ) ) { $c['meta_accounts'][ $b ] = preg_replace( '/[^0-9a-z_,]/i', '', (string) $acc[ $b ] ); } }
 		$tok = trim( (string) $r->get_param( 'token' ) );
 		if ( '' !== $tok ) { $c['meta_token'] = $tok; }
 		if ( $r->get_param( 'removeToken' ) ) { $c['meta_token'] = ''; }

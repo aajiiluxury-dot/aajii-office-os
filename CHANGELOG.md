@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.4.1
+- Meta: several ad accounts per brand (comma separated); numbers are added together, campaigns listed from all.
+
 ## 2.4.0 — automatic ads data
 - Meta (Facebook/Instagram): connect once with a System User token + ad account IDs (Admin → Ads connections); numbers update every 3 hours and on Refresh now.
 - Google Ads: copy-paste script per brand (Google Ads → Scripts, hourly) sends spend, clicks, conversions, daily numbers and campaigns.
