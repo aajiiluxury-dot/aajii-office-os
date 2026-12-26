@@ -132,4 +132,16 @@ add_action( 'init', function () {
 		}
 		update_option( 'aajii_os_fix_indrajeet', 1, false );
 	}
+	// 2.4.7: leads that came in before 26 Dec 2026 4:35 pm are old — mark them Contacted and take them off the "not called" lists.
+	if ( ! get_option( 'aajii_os_fix_oldleads' ) ) {
+		$cut = 1798283100000;
+		foreach ( aajii_os_all( 'leads' ) as $l ) {
+			if ( (int) ( $l['createdAt'] ?? 0 ) >= $cut ) { continue; }
+			$id = $l['id']; unset( $l['id'] ); $ch = false;
+			if ( ( $l['stage'] ?? 'New' ) === 'New' ) { $l['stage'] = 'Contacted'; $ch = true; }
+			if ( empty( $l['firstCallAt'] ) && empty( $l['imported'] ) && empty( $l['oldLead'] ) ) { $l['oldLead'] = true; $ch = true; }
+			if ( $ch ) { aajii_os_put( 'leads', $id, $l ); }
+		}
+		update_option( 'aajii_os_fix_oldleads', 1, false );
+	}
 }, 20 );

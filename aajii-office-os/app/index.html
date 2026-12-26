@@ -555,7 +555,7 @@ function slaStartFor(t){
 const numbersTxt = () => (settings().numbers||"6000893177 / 9287098394").split(/[\/,]/).map(x=>x.trim()).filter(Boolean).join(" or ");
 const SLA = () => (settings().slaMin||5)*60e3;
 function leadClock(l){
-  if(l.imported && !l.firstCallAt) return {done:true, took:null, ok:null};
+  if((l.imported||l.oldLead) && !l.firstCallAt) return {done:true, took:null, ok:null};
   if(l.firstCallAt) { const took=l.firstCallAt-l.slaStart; return {done:true, took, ok:took<=SLA()}; }
   if(["Won","Lost"].includes(l.stage)) return {done:true, took:null, ok:null};
   const el=now()-l.slaStart; return {done:false, waiting: el<0, el};
@@ -595,7 +595,7 @@ function scorecard(s, mk){
   let m4=null, m4label="Updates";
   if(["sales","marketing"].includes(s.role)){
     m4label="5-min calls";
-    const ls=S.leads.filter(l=>l.ownerId===s.id && monthKey(l.createdAt)===mk && l.slaStart<=now() && !l.imported);
+    const ls=S.leads.filter(l=>l.ownerId===s.id && monthKey(l.createdAt)===mk && l.slaStart<=now() && !l.imported && !l.oldLead);
     const fast=ls.filter(l=>l.firstCallAt && l.firstCallAt-l.slaStart<=SLA());
     m4 = ls.length ? Math.round(fast.length/ls.length*100) : null;
   } else if(s.role==="site"){
@@ -634,7 +634,7 @@ const NAV = [
 const canSee = n => navRoleOK(n);
 function navCounts(){
   const c={};
-  c.leads = S.leads.filter(l=>inBrand(l)&&!l.firstCallAt&&!l.imported&&!["Won","Lost"].includes(l.stage)&&now()-l.slaStart>SLA()).length;
+  c.leads = S.leads.filter(l=>inBrand(l)&&!l.firstCallAt&&!l.imported&&!l.oldLead&&!["Won","Lost"].includes(l.stage)&&now()-l.slaStart>SLA()).length;
   c.approvals = isFounder() ? S.approvals.filter(a=>inBrand(a)&&a.status==="pending").length : 0;
   c.tasks = S.tasks.filter(t=>t.assignee===ME.id&&t.status!=="done"&&taskLate(t)).length;
   c.dispatch = S.dispatches.filter(d=>inBrand(d)&&d.status==="dispatched"&&(isHead()||(ME.role==="factory"&&d.route.endsWith("factory"))||(ME.role==="site"&&d.route.endsWith("site")))).length;
@@ -751,9 +751,9 @@ const VIEWS = {};
 VIEWS.dashboard = () => {
   const leads=S.leads.filter(inBrand), jobs=S.jobs.filter(inBrand), tasks=S.tasks.filter(inBrand), appr=S.approvals.filter(inBrand);
   const mk=monthKey();
-  const uncalled = leads.filter(l=>!l.firstCallAt && !l.imported && !["Won","Lost"].includes(l.stage)).sort((a,b)=>a.slaStart-b.slaStart);
+  const uncalled = leads.filter(l=>!l.firstCallAt && !l.imported && !l.oldLead && !["Won","Lost"].includes(l.stage)).sort((a,b)=>a.slaStart-b.slaStart);
   const missed = uncalled.filter(l=>now()-l.slaStart>SLA());
-  const monthLeads = leads.filter(l=>monthKey(l.createdAt)===mk && l.slaStart<=now() && !l.imported);
+  const monthLeads = leads.filter(l=>monthKey(l.createdAt)===mk && l.slaStart<=now() && !l.imported && !l.oldLead);
   const fast = monthLeads.filter(l=>l.firstCallAt && l.firstCallAt-l.slaStart<=SLA());
   const rate = monthLeads.length ? Math.round(fast.length/monthLeads.length*100) : null;
   const scope = isHead() ? tasks : tasks.filter(t=>t.assignee===ME.id);
@@ -813,7 +813,7 @@ VIEWS.leads = () => {
   let leads=S.leads.filter(inBrand);
   if(!isHead()) leads=leads.filter(l=>l.ownerId===ME.id || !l.ownerId);
   const f=UI.leadFilter;
-  const sets={ open:l=>!["Won","Lost"].includes(l.stage), uncalled:l=>!l.firstCallAt&&!["Won","Lost"].includes(l.stage), follow:l=>l.nextFollowUp&&l.nextFollowUp<=now()&&!["Won","Lost"].includes(l.stage), won:l=>l.stage==="Won", lost:l=>l.stage==="Lost", all:()=>true };
+  const sets={ open:l=>!["Won","Lost"].includes(l.stage), uncalled:l=>!l.firstCallAt&&!l.oldLead&&!["Won","Lost"].includes(l.stage), follow:l=>l.nextFollowUp&&l.nextFollowUp<=now()&&!["Won","Lost"].includes(l.stage), won:l=>l.stage==="Won", lost:l=>l.stage==="Lost", all:()=>true };
   const shown=leads.filter(sets[f]).sort((a,b)=>(!a.firstCallAt&&!["Won","Lost"].includes(a.stage)?0:1)-(!b.firstCallAt&&!["Won","Lost"].includes(b.stage)?0:1)||b.createdAt-a.createdAt);
   const chips=[["open","Open"],["uncalled","Not called"],["follow","Follow-up due"],["won","Won"],["lost","Lost"],["all","All"]].map(([k,t])=>`<button class="chip" data-act="leadFilter" data-id="${k}" aria-pressed="${f===k}">${t} <span class="mono">${leads.filter(sets[k]).length}</span></button>`).join("");
   const mk=monthKey(), ml=leads.filter(l=>monthKey(l.createdAt)===mk);
@@ -1531,7 +1531,7 @@ function scoreRange(s, from, to){
   const callsBy = k => calls.filter(c=>c.outcome===k).length;
   let callPct=null, missedLeads=0;
   if(["sales","marketing"].includes(s.role)){
-    const ls=S.leads.filter(l=>l.ownerId===s.id && inRange(l.createdAt,from,to) && l.slaStart<=now() && !l.imported);
+    const ls=S.leads.filter(l=>l.ownerId===s.id && inRange(l.createdAt,from,to) && l.slaStart<=now() && !l.imported && !l.oldLead);
     const fast=ls.filter(l=>l.firstCallAt && l.firstCallAt-l.slaStart<=SLA());
     missedLeads = ls.length-fast.length; callPct = ls.length ? Math.round(fast.length/ls.length*100) : null;
   }
@@ -1867,7 +1867,7 @@ VIEWS.leads = () => {
     (!LP.stage || (LP.stage==="__open" ? !["Won","Lost"].includes(l.stage) : LP.stage==="__follow" ? (l.nextFollowUp&&l.nextFollowUp<=now()&&!["Won","Lost"].includes(l.stage)) : l.stage===LP.stage)) &&
     (!LP.tag || (LP.tag==="__none" ? !l.temp : l.temp===LP.tag)) &&
     (!LP.owner || l.ownerId===LP.owner)
-  ).sort((a,b)=>{ const ua=!a.firstCallAt&&!a.imported&&!["Won","Lost"].includes(a.stage)?0:1, ub=!b.firstCallAt&&!b.imported&&!["Won","Lost"].includes(b.stage)?0:1; return ua-ub || b.createdAt-a.createdAt; });
+  ).sort((a,b)=>{ const ua=!a.firstCallAt&&!a.imported&&!a.oldLead&&!["Won","Lost"].includes(a.stage)?0:1, ub=!b.firstCallAt&&!b.imported&&!b.oldLead&&!["Won","Lost"].includes(b.stage)?0:1; return ua-ub || b.createdAt-a.createdAt; });
   const plats={}; all.forEach(l=>{ const p=platformOf(l); plats[p]=(plats[p]||0)+1; });
   const platTxt=Object.entries(plats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k==="Facebook"?"FB":k==="Instagram"?"IG":k}: ${v}`).join(" · ");
   const isOpen=l=>!["Won","Lost"].includes(l.stage);
@@ -1918,7 +1918,7 @@ function projHTML(l){
 function tableHTML(rows){
   if(!rows.length) return `<div class="panel"><div class="empty"><b>No leads match.</b>New leads from the ad sheet and the website appear here by themselves, with the 5-minute call timer running.</div></div>`;
   return `<div class="panel lp-tablewrap"><table class="lp-table"><thead><tr><th>Received</th><th>Lead</th><th>Source</th><th>Project &amp; budget</th><th>City</th><th>Tag</th><th>Current stage</th><th>Next step</th><th>Latest update</th>${showOwner()?"<th>Owner</th>":""}</tr></thead><tbody>
-  ${rows.map(l=>{ const fresh=!l.firstCallAt&&!l.imported&&!["Won","Lost"].includes(l.stage);
+  ${rows.map(l=>{ const fresh=!l.firstCallAt&&!l.imported&&!l.oldLead&&!["Won","Lost"].includes(l.stage);
     return `<tr data-act="openLead" data-id="${l.id}">
     <td data-l="Received" class="lp-when">${dtShort(l.createdAt)}</td>
     <td data-l="Lead"><div class="lp-name">${esc(l.name)}${UI.brand==="BOTH"?` <span class="pill">${esc(l.brand)}</span>`:""}</div><div class="s mono">${esc(fmtPhone(l.phone))}${l.phone&&!phoneOk(l.phone)?` <span title="Check this number" style="color:var(--warn)">⚠</span>`:""}</div>${fresh?`<div style="margin-top:4px">${timerHTML(l)}</div>`:""}</td>
@@ -2467,9 +2467,9 @@ VIEWS.dashboard = () => {
   const leads=S.leads.filter(inBrand), jobs=S.jobs.filter(inBrand), tasks=S.tasks.filter(inBrand), acc=(S.accounts||[]).filter(inBrand);
   const live=leads.filter(l=>!l.imported);
   const mLeads=live.filter(l=>monthKey(l.createdAt)===mk), tLeads=live.filter(l=>dayKey(l.createdAt)===today);
-  const sla=mLeads.filter(l=>l.slaStart<=now()), fast=sla.filter(l=>l.firstCallAt && l.firstCallAt-l.slaStart<=SLA());
+  const sla=mLeads.filter(l=>l.slaStart<=now()&&!l.oldLead), fast=sla.filter(l=>l.firstCallAt && l.firstCallAt-l.slaStart<=SLA());
   const rate=sla.length?Math.round(fast.length/sla.length*100):null;
-  const missed=leads.filter(l=>!l.firstCallAt && !l.imported && !["Won","Lost"].includes(l.stage) && now()-l.slaStart>SLA());
+  const missed=leads.filter(l=>!l.firstCallAt && !l.imported && !l.oldLead && !["Won","Lost"].includes(l.stage) && now()-l.slaStart>SLA());
   const won=jobs.filter(j=>monthKey(j.createdAt)===mk), wonVal=won.reduce((s,j)=>s+Number(j.value||0),0);
   const mAcc=acc.filter(a=>String(a.date||"").startsWith(mk));
   const mIn=mAcc.filter(a=>a.type==="in").reduce((s,a)=>s+Number(a.amount||0),0), mOut=mAcc.filter(a=>a.type==="out").reduce((s,a)=>s+Number(a.amount||0),0);

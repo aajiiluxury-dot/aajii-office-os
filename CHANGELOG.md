@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.4.7
+- One-time: every lead that came in before 26 Dec 2026 4:35 pm and was still "New" moves to "Contacted". Old leads never called are marked as old leads, so they no longer count as missed calls (dashboard, Leads page, daily email) or in the 5-minute call rate. Lead counts are unchanged.
+
 ## 2.4.6
 - Ads: data sent from Make now marks Meta as connected (shows "Updated …" instead of "Not connected yet").
 

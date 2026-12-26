@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AAJII Office OS
  * Description: Team office system for AAJII Luxury Interior and GHARBANOW — leads, projects, tasks, dispatch challans (MDC/HDC/FDC), stock, accounts, attendance, reports. Opens at yoursite.com/office for logged-in staff.
- * Version: 2.4.6
+ * Version: 2.4.7
  * Author: AAJII Luxury Interior
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'AAJII_OS_VER', '2.4.6' );
+define( 'AAJII_OS_VER', '2.4.7' );
 define( 'AAJII_OS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AAJII_OS_SLUG', 'office' );
 require_once AAJII_OS_DIR . 'updater.php';
@@ -819,7 +819,7 @@ function aajii_os_send_report() {
 	}
 	$leads   = aajii_os_all( 'leads' );
 	$newL    = array_filter( $leads, function ( $l ) use ( $dk, $today ) { return ! empty( $l['createdAt'] ) && $dk( $l['createdAt'] ) === $today; } );
-	$missed  = array_filter( $leads, function ( $l ) use ( $now, $sla ) { return empty( $l['firstCallAt'] ) && ! in_array( $l['stage'] ?? '', array( 'Won', 'Lost' ), true ) && ! empty( $l['slaStart'] ) && $now - $l['slaStart'] > $sla; } );
+	$missed  = array_filter( $leads, function ( $l ) use ( $now, $sla ) { return empty( $l['firstCallAt'] ) && empty( $l['imported'] ) && empty( $l['oldLead'] ) && ! in_array( $l['stage'] ?? '', array( 'Won', 'Lost' ), true ) && ! empty( $l['slaStart'] ) && $now - $l['slaStart'] > $sla; } );
 	$overdue = array_filter( aajii_os_all( 'tasks' ), function ( $t ) use ( $now ) { return ( $t['status'] ?? '' ) !== 'done' && ! empty( $t['due'] ) && $t['due'] < $now; } );
 	$stuck   = array_filter( aajii_os_all( 'dispatches' ), function ( $d ) use ( $now ) { return ( $d['status'] ?? '' ) === 'dispatched' && $now - ( $d['at'] ?? $now ) > 86400000; } );
 	$appr    = array_filter( aajii_os_all( 'approvals' ), function ( $a ) { return ( $a['status'] ?? '' ) === 'pending'; } );
